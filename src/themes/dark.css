@@ -1,0 +1,45 @@
+/* name: Dark */
+
+window.screen-translator { background-color: #14161c; color: #e6e8ee; }
+.st-body { padding: 8px 10px 10px 10px; }
+
+.st-body button {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e6e8ee;
+  border: none;
+  box-shadow: none;
+  border-radius: 7px;
+  min-height: 26px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+.st-body button:hover { background: rgba(255, 255, 255, 0.15); }
+.st-body button:active { background: rgba(255, 255, 255, 0.22); }
+.st-body button.st-accent { background: rgba(79, 195, 247, 0.22); color: #c4ebff; }
+.st-body button.st-accent:hover { background: rgba(79, 195, 247, 0.36); }
+
+.st-caption { font-size: 0.78em; font-weight: 700; color: #7c8396; letter-spacing: 1px; text-transform: uppercase; }
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview { caret-color: #4fc3f7; }
+.st-body textview text selection { background: rgba(79, 195, 247, 0.35); }
+.st-source { background: rgba(255, 255, 255, 0.05); border-radius: 8px; }
+.st-source textview { color: #c3c8d4; }
+.st-target textview { color: #ffffff; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 6px; min-height: 6px; margin: 0; border: none; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.st-status { font-size: 0.85em; color: #8b92a3; }
+.st-status.st-error { color: #ff8f85; }
+
+.st-body popover > contents {
+  background: #1d2028; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); padding: 4px;
+}
+.st-body popover button.st-menu-item { background: transparent; font-weight: 400; }
+.st-body popover button.st-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
+.st-body popover button.st-current { color: #4fc3f7; font-weight: 700; }

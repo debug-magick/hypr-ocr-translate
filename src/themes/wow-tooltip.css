@@ -1,0 +1,76 @@
+/* name: WoW Tooltip */
+/* Item-tooltip style: deep navy, silver frame, gold headings, white text. */
+
+window.screen-translator {
+  background-color: #060818;
+  background-image: linear-gradient(to bottom, #0b0f2a, #05071a);
+  color: #ffffff;
+}
+
+.st-body {
+  padding: 10px 12px 10px 12px;
+  border: 2px solid #9a9aa2;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #2c2d3a, inset 0 0 16px rgba(0, 0, 0, 0.7);
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+}
+
+.st-body button {
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+  font-weight: 400;
+  color: #ffd100;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+  background-image: linear-gradient(to bottom, #262a44, #12152b);
+  border: 1px solid #7d7d88;
+  border-radius: 3px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.12);
+  min-height: 24px;
+  padding: 0 10px;
+}
+.st-body button:hover { color: #ffffff; border-color: #c8c8d2; background-image: linear-gradient(to bottom, #343a5e, #1a1e3a); }
+.st-body button:active { background-image: linear-gradient(to bottom, #12152b, #262a44); }
+.st-body button.st-accent { color: #1eff00; }
+.st-body button.st-accent:hover { color: #9dff8a; }
+
+.st-caption {
+  color: #ffd100;
+  font-size: 1.05em;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview {
+  font-family: "Arial Narrow", "Nimbus Sans Narrow", "Liberation Sans Narrow", "Liberation Sans", sans-serif;
+  caret-color: #ffd100;
+}
+.st-body textview text selection { background-color: rgba(255, 209, 0, 0.35); color: #000000; }
+.st-source {
+  background-color: rgba(0, 0, 0, 0.4);
+  border: 1px solid #3a3b4a;
+  border-radius: 3px;
+}
+.st-source textview { color: #c8c8c8; }
+.st-target textview { color: #ffffff; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 6px; min-height: 6px; margin: 0; border: none; border-radius: 3px;
+  background: #7d7d88;
+}
+
+.st-status { font-size: 0.85em; color: #8f93ad; }
+.st-status.st-error { color: #ff3b2f; }
+
+.st-body popover > contents {
+  background-color: #060818;
+  border: 2px solid #9a9aa2;
+  border-radius: 5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+  padding: 4px;
+}
+.st-body popover button.st-menu-item {
+  background-image: none; background-color: transparent; border: 1px solid transparent;
+  box-shadow: none; color: #ffffff; font-weight: 400;
+}
+.st-body popover button.st-menu-item:hover { background-color: rgba(255, 255, 255, 0.1); }
+.st-body popover button.st-current { color: #ffd100; font-weight: 700; }

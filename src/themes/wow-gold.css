@@ -1,0 +1,94 @@
+/* name: WoW Gold */
+/* A dark game panel: bronze frame, gold serif headings, red buttons with
+   gold lettering, narrow chat-style body text. */
+
+window.screen-translator {
+  background-color: #0c0a08;
+  background-image: linear-gradient(to bottom, #221a12, #0e0b08 45%, #0a0806 80%, #17110b);
+  color: #ffffff;
+}
+
+.st-body {
+  padding: 10px 12px 10px 12px;
+  border: 2px solid #8a6a2a;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #2b1e0b,
+              inset 0 0 0 2px rgba(255, 209, 0, 0.18),
+              inset 0 0 24px rgba(0, 0, 0, 0.85);
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+}
+
+.st-body button {
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+  font-weight: 400;
+  color: #ffd100;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+  background-color: #6a0f08;
+  background-image: linear-gradient(to bottom, #a3231a, #6a0f08 50%, #3f0704);
+  border: 1px solid #c09a45;
+  border-radius: 3px;
+  box-shadow: inset 0 1px rgba(255, 215, 150, 0.35), 0 1px 2px rgba(0, 0, 0, 0.9);
+  min-height: 24px;
+  padding: 0 10px;
+}
+.st-body button:hover {
+  color: #ffffff;
+  background-image: linear-gradient(to bottom, #c8301f, #861409 50%, #520905);
+  border-color: #f0c860;
+}
+.st-body button:active {
+  background-image: linear-gradient(to bottom, #3f0704, #6a0f08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* Language switch: a gold-framed dark button */
+.st-body button.st-accent {
+  color: #ffd100;
+  background-image: linear-gradient(to bottom, #4a3a14, #261c08);
+  border: 1px solid #d8b050;
+}
+.st-body button.st-accent:hover { color: #ffffff; background-image: linear-gradient(to bottom, #66501c, #33260a); }
+
+.st-caption {
+  color: #ffd100;
+  font-size: 1.05em;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview {
+  font-family: "Arial Narrow", "Nimbus Sans Narrow", "Liberation Sans Narrow", "Liberation Sans", sans-serif;
+  caret-color: #ffd100;
+}
+.st-body textview text selection { background-color: rgba(255, 209, 0, 0.4); color: #000000; }
+.st-source {
+  background-color: rgba(0, 0, 0, 0.55);
+  border: 1px solid #4b3916;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.st-source textview { color: #e9ddbf; }
+.st-target textview { color: #ffffff; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 6px; min-height: 6px; margin: 0; border: none; border-radius: 3px;
+  background: #8a6a2a;
+}
+.st-body scrollbar slider:hover { background: #c09a45; }
+
+.st-status { font-size: 0.85em; color: #b8a57c; }
+.st-status.st-error { color: #ff3b2f; }
+
+.st-body popover > contents {
+  background-color: #0e0b08;
+  border: 2px solid #8a6a2a;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+  padding: 4px;
+}
+.st-body popover button.st-menu-item {
+  background-image: none; background-color: transparent; border: 1px solid transparent;
+  box-shadow: none; color: #ffffff; font-weight: 400;
+}
+.st-body popover button.st-menu-item:hover { background-color: rgba(255, 209, 0, 0.15); border-color: #8a6a2a; }
+.st-body popover button.st-current { color: #ffd100; font-weight: 700; }

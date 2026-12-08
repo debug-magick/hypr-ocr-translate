@@ -1,0 +1,79 @@
+/* name: WoW Parchment */
+/* Quest-log style: dark brown text on parchment, red buttons. */
+
+window.screen-translator {
+  background-color: #dcc79a;
+  background-image: radial-gradient(ellipse at center, #f1e3bd 0%, #dcc595 65%, #b99a62 100%);
+  color: #2b1a0e;
+}
+
+.st-body {
+  padding: 10px 12px 10px 12px;
+  border: 2px solid #5e3f17;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #c7a466, inset 0 0 28px rgba(110, 70, 20, 0.45);
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+}
+
+.st-body button {
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+  font-weight: 400;
+  color: #ffd100;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+  background-color: #6a0f08;
+  background-image: linear-gradient(to bottom, #a3231a, #6a0f08 50%, #3f0704);
+  border: 1px solid #7a5a22;
+  border-radius: 3px;
+  box-shadow: inset 0 1px rgba(255, 215, 150, 0.35), 0 1px 2px rgba(60, 30, 0, 0.6);
+  min-height: 24px;
+  padding: 0 10px;
+}
+.st-body button:hover { color: #ffffff; background-image: linear-gradient(to bottom, #c8301f, #861409 50%, #520905); }
+.st-body button:active { background-image: linear-gradient(to bottom, #3f0704, #6a0f08); }
+.st-body button.st-accent {
+  color: #3a2408;
+  text-shadow: none;
+  background-image: linear-gradient(to bottom, #e9c56a, #b8892e);
+  border: 1px solid #5e3f17;
+}
+.st-body button.st-accent:hover { background-image: linear-gradient(to bottom, #f5d886, #c89a3a); }
+
+.st-caption {
+  color: #6b1d0c;
+  font-size: 1.05em;
+  text-shadow: 1px 1px 1px rgba(80, 40, 0, 0.25);
+}
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview { caret-color: #6b1d0c; }
+.st-body textview text selection { background-color: rgba(107, 29, 12, 0.3); }
+.st-source {
+  background-color: rgba(255, 248, 225, 0.35);
+  border: 1px solid rgba(94, 63, 23, 0.55);
+  border-radius: 3px;
+}
+.st-source textview { color: #4a3216; }
+.st-target textview { color: #2b1a0e; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 6px; min-height: 6px; margin: 0; border: none; border-radius: 3px;
+  background: rgba(94, 63, 23, 0.6);
+}
+
+.st-status { font-size: 0.85em; color: #6e5634; }
+.st-status.st-error { color: #a3150b; }
+
+.st-body popover > contents {
+  background-color: #ead8ad;
+  border: 2px solid #5e3f17;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+}
+.st-body popover button.st-menu-item {
+  background-image: none; background-color: transparent; border: 1px solid transparent;
+  box-shadow: none; color: #2b1a0e; text-shadow: none; font-weight: 400;
+}
+.st-body popover button.st-menu-item:hover { background-color: rgba(94, 63, 23, 0.15); }
+.st-body popover button.st-current { color: #6b1d0c; font-weight: 700; }

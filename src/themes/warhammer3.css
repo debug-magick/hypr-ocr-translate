@@ -1,0 +1,143 @@
+/* name: Total War: Warhammer III */
+/* In the spirit of the Warhammer III campaign UI: dark metal chrome inside a
+   heavy double gold frame, a title banner across the top, gold carved
+   capitals, gunmetal buttons with a strong bevel and gold rims, a crimson
+   banner for the language switch, and the translation written on a
+   parchment scroll like the game's event messages. Colours and free fonts
+   only, no game artwork. */
+
+window.screen-translator {
+  background-color: #12141a;
+  background-image: linear-gradient(to bottom, #222631, #12141a 50%, #0b0c10);
+  color: #eadfc4;
+}
+
+.st-body {
+  padding: 8px 11px 10px 11px;
+  border: 2px solid #b8913f;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #3d2e12,
+              inset 0 0 0 3px rgba(232, 196, 110, 0.3),
+              inset 0 0 0 4px #0b0c10,
+              inset 0 0 30px rgba(0, 0, 0, 0.8);
+  font-family: "Cinzel", "Marcellus", "C059", serif;
+}
+
+/* Title banner: a darker metal strip with gold rules above and below */
+.st-header {
+  padding: 4px 5px;
+  margin-bottom: 2px;
+  background-color: #0d0e12;
+  background-image: linear-gradient(to bottom, #2c303a, #171920 55%, #0e0f13);
+  border-top: 1px solid rgba(232, 196, 110, 0.55);
+  border-bottom: 1px solid #b8913f;
+  box-shadow: 0 1px 0 #000000, inset 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.st-body button {
+  font-family: "Cinzel", "Marcellus", "C059", serif;
+  font-weight: 700;
+  font-size: 0.85em;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #f0d48a;
+  text-shadow: 0 1px 2px #000000;
+  background-color: #24262c;
+  background-image: linear-gradient(to bottom, #62666f 0%, #33363e 46%, #1c1d22 54%, #131418 100%);
+  border: 1px solid #c9a24c;
+  border-radius: 2px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+              0 1px 3px #000000;
+  min-height: 25px;
+  padding: 0 10px;
+}
+.st-body button:hover {
+  color: #ffffff;
+  border-color: #f3cf72;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+              0 0 8px rgba(243, 207, 114, 0.55);
+}
+.st-body button:active {
+  background-image: linear-gradient(to bottom, #131418, #2a2c33);
+  box-shadow: inset 0 2px 4px #000000;
+}
+/* Language switch: crimson banner */
+.st-body button.st-accent {
+  color: #f7e2a6;
+  background-image: linear-gradient(to bottom, #a52a20 0%, #6c1610 46%, #4a0e0a 54%, #2e0705 100%);
+  border-color: #d9ad52;
+}
+.st-body button.st-accent:hover {
+  background-image: linear-gradient(to bottom, #c13326 0%, #821a12 46%, #5a110c 54%, #380806 100%);
+}
+.st-body button.st-icon { padding: 0 8px; -gtk-icon-shadow: 0 1px 2px #000000; }
+
+/* Gold carved capitals with a rule that fades out to the right */
+.st-caption {
+  font-family: "Cinzel", "Marcellus", "C059", serif;
+  font-weight: 700;
+  font-size: 0.9em;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #e8bd5e;
+  text-shadow: 0 1px 2px #000000, 0 0 6px rgba(232, 189, 94, 0.3);
+  padding-bottom: 3px;
+  background-image: linear-gradient(to right, #b8913f, rgba(184, 145, 63, 0.4) 60%, transparent);
+  background-size: 100% 1px;
+  background-position: bottom;
+  background-repeat: no-repeat;
+}
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview {
+  font-family: "Noto Serif", "C059", "DejaVu Serif", serif;
+  caret-color: #f0d48a;
+}
+
+/* Original text: a dark recessed plate */
+.st-source {
+  background-color: rgba(0, 0, 0, 0.42);
+  border: 1px solid #5a4620;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.95);
+}
+.st-source textview { color: #cdbf9f; text-shadow: 0 1px 2px #000000; }
+.st-source textview text selection { background-color: rgba(201, 162, 76, 0.45); color: #000000; }
+
+/* Translation: dark ink on a parchment scroll */
+.st-target {
+  background-color: #e3d1a5;
+  background-image: radial-gradient(ellipse at 50% 45%, #f2e5c4 0%, #e1cc98 60%, #c4a76c 100%);
+  border: 1px solid #8a6a2a;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 245, 220, 0.35), inset 0 0 14px rgba(100, 66, 22, 0.5),
+              0 1px 3px #000000;
+}
+.st-target textview { color: #2a190b; text-shadow: none; caret-color: #6b1d0c; }
+.st-target textview text selection { background-color: rgba(120, 40, 20, 0.3); color: #2a190b; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 5px; min-height: 5px; margin: 0; border: none; border-radius: 2px;
+  background: #b8913f;
+}
+.st-target scrollbar slider { background: rgba(110, 76, 30, 0.7); }
+
+.st-status { font-family: "Noto Serif", "C059", "DejaVu Serif", serif; font-size: 0.85em;
+             color: #a3977d; text-shadow: 0 1px 2px #000000; }
+.st-status.st-error { color: #ec5c47; }
+
+.st-body popover > contents {
+  background-color: #111318;
+  background-image: linear-gradient(to bottom, #20242d, #0d0e12);
+  border: 2px solid #b8913f;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #3d2e12, 0 4px 16px rgba(0, 0, 0, 0.85);
+  padding: 4px;
+}
+.st-body popover button.st-menu-item {
+  background-image: none; background-color: transparent; border: 1px solid transparent;
+  box-shadow: none; text-transform: none; letter-spacing: 0; font-size: 1em; color: #eadfc4;
+}
+.st-body popover button.st-menu-item:hover { background-color: rgba(201, 162, 76, 0.18); border-color: #8a6d30; }
+.st-body popover button.st-current { color: #f0d48a; }

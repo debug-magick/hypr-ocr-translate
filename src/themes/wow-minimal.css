@@ -1,0 +1,82 @@
+/* name: WoW Minimal */
+/* Made to sit next to the WoW chat: the chat's charcoal backing, its narrow
+   font and colours (channel-notice pink for the text to translate,
+   system-message yellow for the translation), gold headings and buttons
+   styled like the chat tabs. */
+
+/* Plain black at the strength of the chat backing: it darkens the scene by
+   about a third and keeps its colours (Hyprland's 0.9 inactive opacity is
+   applied on top). */
+window.screen-translator {
+  background-color: rgba(0, 0, 0, 0.36);
+  color: #ffc0c0;
+}
+
+.st-body {
+  padding: 8px 10px 8px 10px;
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+}
+
+.st-body button {
+  font-family: "Friz Quadrata TT", "Friz Quadrata", "Marcellus", "C059", serif;
+  font-weight: 400;
+  color: #ffd100;
+  text-shadow: 1px 1px 1px #000000;
+  background-color: rgba(40, 32, 24, 0.9);
+  background-image: linear-gradient(to bottom, rgba(78, 62, 42, 0.92), rgba(30, 25, 20, 0.92));
+  border: 1px solid rgba(150, 118, 68, 0.75);
+  border-radius: 3px;
+  box-shadow: none;
+  min-height: 22px;
+  padding: 0 8px;
+}
+.st-body button:hover { color: #ffffff; border-color: #d8ac52; }
+.st-body button:active { background-image: linear-gradient(to bottom, rgba(30, 25, 20, 0.92), rgba(60, 48, 32, 0.92)); }
+/* Language switch: like the selected chat tab */
+.st-body button.st-accent {
+  background-image: linear-gradient(to bottom, rgba(112, 84, 46, 0.95), rgba(46, 36, 24, 0.95));
+  border-color: #d8a548;
+}
+.st-body button.st-accent:hover { border-color: #ffd36a; }
+/* Icon buttons (Select, Copy): icons take the gold text colour */
+.st-body button.st-icon { padding: 0 7px; -gtk-icon-shadow: 1px 1px 1px #000000; }
+
+.st-caption {
+  color: #ffd100;
+  font-size: 1.05em;
+  text-shadow: 1px 1px 1px #000000, 0 0 2px #000000;
+}
+
+.st-body textview, .st-body textview text { background: transparent; }
+.st-body textview {
+  font-family: "Arial Narrow", "Nimbus Sans Narrow", "Liberation Sans Narrow", "Liberation Sans", sans-serif;
+  caret-color: #ffd100;
+}
+.st-body textview text selection { background-color: rgba(255, 209, 0, 0.4); color: #000000; }
+.st-source { background-color: rgba(0, 0, 0, 0.28); border-radius: 2px; }
+/* WoW chat colours, with the chat's black drop shadow */
+.st-source textview { color: #ffc0c0; text-shadow: 1px 1px 0 #000000; }
+.st-target textview { color: #ffff00; text-shadow: 1px 1px 0 #000000; }
+
+.st-body scrollbar { background: transparent; border: none; }
+.st-body scrollbar slider {
+  min-width: 5px; min-height: 5px; margin: 0; border: none; border-radius: 2px;
+  background: rgba(216, 165, 72, 0.55);
+}
+
+.st-status { font-size: 0.85em; color: #9d9d9d; text-shadow: 1px 1px 1px #000000; }
+.st-status.st-error { color: #ff4a3d; }
+
+.st-body popover > contents {
+  background-color: rgba(20, 20, 24, 0.95);
+  border: 1px solid rgba(150, 118, 68, 0.75);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 3px 10px rgba(0, 0, 0, 0.6);
+  padding: 3px;
+}
+.st-body popover button.st-menu-item {
+  background-color: transparent; background-image: none; border: 1px solid transparent;
+  box-shadow: none; color: #ffc0c0;
+}
+.st-body popover button.st-menu-item:hover { background-color: rgba(255, 209, 0, 0.15); }
+.st-body popover button.st-current { color: #ffd100; }
