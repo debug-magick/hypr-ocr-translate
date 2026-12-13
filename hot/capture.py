@@ -30,9 +30,10 @@ class Screenshot:
     scale: float  # image pixels per layout pixel
 
 
-def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
+def _run(cmd: list[str], timeout: float, input_data: bytes | None = None
+         ) -> subprocess.CompletedProcess[bytes]:
     try:
-        return subprocess.run(cmd, capture_output=True, **kwargs)
+        return subprocess.run(cmd, capture_output=True, input=input_data, timeout=timeout)
     except FileNotFoundError as exc:
         raise CaptureError(f"'{cmd[0]}' is not installed") from exc
     except subprocess.TimeoutExpired as exc:
@@ -41,7 +42,7 @@ def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 def _layout_bounds() -> tuple[float, float, float, float] | None:
     """Bounding box of all monitors in layout (logical) coordinates."""
-    boxes = []
+    boxes: list[tuple[float, float, float, float]] = []
     for mon in hypr.monitors():
         try:
             scale = float(mon.get("scale") or 1)
@@ -142,7 +143,7 @@ def preprocess(image: Image.Image, scale: int) -> Image.Image:
     background, text = _percentile(gray, 0.5), _percentile(gray, 0.99)
     if text - background > 40:
         cut = (background + text) / 2
-        gray = gray.point(lambda v: 0 if v > cut else 255)
+        gray = gray.point([0 if v > cut else 255 for v in range(256)])  # lookup table for mode "L"
         gray = gray.filter(ImageFilter.GaussianBlur(scale / 3))  # smooth the jagged edges
     else:
         gray = ImageOps.invert(gray)
@@ -159,7 +160,7 @@ def recognize(image: Image.Image, lang: str, scale: int = 3, psm: int = 6,
     cmd = ["tesseract", "stdin", "stdout", "-l", lang, "--psm", str(psm)]
     if tessdata_dir:
         cmd += ["--tessdata-dir", tessdata_dir]
-    proc = _run(cmd, input=buf.getvalue(), timeout=60)
+    proc = _run(cmd, timeout=60, input_data=buf.getvalue())
     stderr = proc.stderr.decode(errors="replace")
     if proc.returncode != 0 or "Failed loading language" in stderr:
         if "Failed loading language" in stderr or "Error opening data file" in stderr:

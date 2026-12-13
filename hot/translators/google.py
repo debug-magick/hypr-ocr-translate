@@ -16,8 +16,8 @@ def translate(text: str, source: str, target: str, api_key: str,
     """source/target are "DE" or "EN"."""
     if not api_key:
         raise TranslationError("No Google API key. Add google_api_key to "
-                               "~/.config/screen-translator/config.toml")
-    body = {
+                               "~/.config/hypr-ocr-translate/config.toml")
+    body: dict[str, object] = {
         "q": [text],
         "source": source.lower(),
         "target": target.lower(),
@@ -35,7 +35,7 @@ def _describe(status: int, message: str) -> str:
     lowered = message.lower()
     if status == 400 and "api key" in lowered:
         return ("Google rejected the API key. Check google_api_key in "
-                "~/.config/screen-translator/config.toml")
+                "~/.config/hypr-ocr-translate/config.toml")
     if status == 403:
         # Usually "Cloud Translation API has not been used in project ... or it
         # is disabled" or a billing problem; Google's own words say which.

@@ -1,29 +1,45 @@
-# Screen Translator
+# hypr-ocr-translate
 
 A small popup for Hyprland that reads text from the screen and translates it
-between German and English with DeepL or Google Translate. 
+between German and English with DeepL or Google Translate. The text is read
+with OCR (text recognition, done by Tesseract), so it works on anything you can
+see, such as game chat and quest text.
 
 The popup is an ordinary window that floats, so opening it never makes
 Hyprland rearrange your other windows. Otherwise it behaves like any window:
 move it with **Super+drag**, resize it with **Super+right-drag**, and it stays
 on the workspace where you opened it. It reopens where you left it, at the
-size you gave it, also after a restart. Pressing Super+Y on another workspace
-brings it to that one.
+size you gave it, also after a restart. Opening it on another workspace brings
+it to that one.
 
 The German text is translated half a second after you stop typing; there is no
 Translate button.
 
 ## One-time setup
 
-1. Install the German text-recognition data:
+The app needs Hyprland with the Lua config, because it places its window
+through Hyprland's Lua socket.
+
+1. Install the packages (Arch):
 
    ```sh
-   sudo pacman -S tesseract-data-deu
+   sudo pacman -S --needed python python-gobject gtk4 python-pillow \
+       tesseract tesseract-data-deu tesseract-data-eng grim slurp wl-clipboard
    ```
 
-2. Get a DeepL API key at <https://www.deepl.com/your-account/keys>. The free
+   `tesseract-data-deu` and `tesseract-data-eng` let Tesseract read German
+   and English text. Python 3.11 or newer is needed.
+
+2. Make the `hypr-ocr-translate` command available. From the project folder:
+
+   ```sh
+   ln -s "$PWD/hypr-ocr-translate" ~/.local/bin/hypr-ocr-translate
+   ```
+
+3. Get a DeepL API key at <https://www.deepl.com/your-account/keys>. The free
    plan allows 500,000 characters a month. Put the key in
-   `~/.config/screen-translator/config.toml`:
+   `~/.config/hypr-ocr-translate/config.toml` (the file is created the first
+   time the app starts):
 
    ```toml
    deepl_api_key = "your-key:fx"
@@ -44,7 +60,21 @@ Translate button.
    Switch back any time with `translator = "deepl"`; it applies on the next
    translation. The service is chosen only in the config, not in the window.
 
+4. Add the keys and the float rule to your Hyprland config, for example
+   `~/.config/hypr/custom.lua`:
 
+   ```lua
+   hl.bind("SUPER + Y", hl.dsp.exec_cmd("~/.local/bin/hypr-ocr-translate capture"),
+       { description = "hypr-ocr-translate: translate text on screen" })
+   hl.bind("SUPER + SHIFT + Y", hl.dsp.exec_cmd("~/.local/bin/hypr-ocr-translate toggle"),
+       { description = "hypr-ocr-translate: show or hide" })
+   -- Float it so opening it never re-tiles other windows.
+   hl.window_rule({
+       name = "hypr-ocr-translate",
+       match = { class = "^(dev\\.local\\.HyprOcrTranslate)$" },
+       float = true,
+   })
+   ```
 
 The first key press starts the app (about half a second); after that it stays
 in the background and responds instantly.
@@ -53,11 +83,13 @@ in the background and responds instantly.
 
 | Control | What it does |
 |---|---|
+| **Super+Y** | Select an area of the screen; its text is read and translated |
+| **Super+Shift+Y** | Show or hide the popup |
 | **Super+drag** / **Super+right-drag** | Move / resize, like any window |
 | **DE → EN** | Switch direction; the two texts swap places |
-| **Select** (⛶ icon) | Same as Super+Shift+Y |
+| **Select** (⛶ icon) | Same as Super+Y |
 | **Copy** (copy icon) | Copy the translation, e.g. to paste into WoW chat |
-| Hide button, **Esc** or **Super+Q** | Hide (Super+Y brings it back) |
+| Hide button, **Esc** or **Super+Q** | Hide (Super+Shift+Y brings it back) |
 | **Ctrl+Enter** | Translate now instead of waiting half a second |
 
 The top text box is editable: fix a misread word, or type your own text, and
@@ -86,22 +118,21 @@ their text uses Arial Narrow or Nimbus Sans Narrow. The Witcher 3 and
 Warhammer III themes use Cinzel, a free font with classical carved capitals.
 The Drova theme uses P052, the free Palatino-style font that comes with
 Ghostscript (`gsfonts`), or Noto Serif if it is missing.
-Marcellus and Cinzel come with the app (`screen_translator/themes/fonts/`,
+Marcellus and Cinzel come with the app (`hypr_ocr_translate/themes/fonts/`,
 SIL Open Font License) and are loaded for this app only, not installed.
-Fonts you put in `~/.config/screen-translator/themes/fonts/` are loaded too
+Fonts you put in `~/.config/hypr-ocr-translate/themes/fonts/` are loaded too
 (restart to pick them up).
 
 **Your own themes:** Theme → *Your own themes…* opens
-`~/.config/screen-translator/themes/` (with a README explaining which parts
+`~/.config/hypr-ocr-translate/themes/` (with a README explaining which parts
 can be styled). Every `.css` file there shows up in the menu. Start from a copy
-of a built-in theme in `screen_translator/themes/`, and put
+of a built-in theme in `hypr_ocr_translate/themes/`, and put
 `/* name: My Theme */` on the first line to name it. After editing, pick the
 theme again to reload it. Text size always comes from `font_size`.
 
-``
 ## Settings
 
-`~/.config/screen-translator/config.toml` (created on first start):
+`~/.config/hypr-ocr-translate/config.toml` (created on first start):
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -118,7 +149,7 @@ theme again to reload it. Text size always comes from `font_size`.
 | `ocr_psm` | `6` | Tesseract layout mode: 6 one block, 4 a column of lines, 3 automatic |
 | `tessdata_dir` | `""` | Custom folder for tesseract language files |
 
-To restart, run `screen-translator quit`; the next Super+Y starts it again.
+To restart, run `hypr-ocr-translate quit`; the next key press starts it again.
 
 ## How it works
 
@@ -131,28 +162,25 @@ To restart, run `screen-translator quit`; the next Super+Y starts it again.
    stay separate.
 5. The text goes to the service chosen by `translator`: DeepL or Google.
 
-The popup is a plain GTK 4 window with the class `dev.local.ScreenTranslator`.
-The rule in `custom.lua` makes it float. When the window is hidden, the app
-asks Hyprland where it is and how big it is, then closes it. Just before
+The popup is a plain GTK 4 window with the class `dev.local.HyprOcrTranslate`.
+The float rule from the setup makes it float. When the window is hidden, the
+app asks Hyprland where it is and how big it is, then closes it. Just before
 opening it again, the app adds a window rule at run time (through Hyprland's
 Lua socket, like `hyprctl repl`) that opens it at that place and size.
-Key presses run `screen-translator toggle|capture`, which hands the command to
-the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
+Key presses run `hypr-ocr-translate capture|toggle`, which hands the command
+to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 
 | File | Contents |
 |---|---|
-| `screen_translator/app.py` | The popup window, showing and hiding, auto-translation |
-| `screen_translator/capture.py` | Screenshot, area selection, OCR, text clean-up |
-| `screen_translator/translators/` | The translation services: `deepl.py`, `google.py`, shared errors and requests in `base.py`; `__init__.py` picks the one from the config |
-| `screen_translator/themes.py`, `themes/*.css` | Theme list and the built-in themes |
-| `screen_translator/ipc.py` | Commands from the key presses |
-| `screen_translator/hypr.py` | Window, monitor and workspace queries; the placement rule |
-| `screen_translator/config.py` | Settings and saved position |
+| `hypr-ocr-translate` | The command; starts the app from this folder |
+| `hypr_ocr_translate/cli.py` | Passes a command to the running app, or starts it |
+| `hypr_ocr_translate/app.py` | The popup window, showing and hiding, auto-translation |
+| `hypr_ocr_translate/capture.py` | Screenshot, area selection, OCR, text clean-up |
+| `hypr_ocr_translate/translators/` | The translation services: `deepl.py`, `google.py`, shared errors and requests in `base.py`; `__init__.py` picks the one from the config |
+| `hypr_ocr_translate/themes.py`, `themes/*.css` | Theme list and the built-in themes |
+| `hypr_ocr_translate/ipc.py` | Commands from the key presses |
+| `hypr_ocr_translate/hypr.py` | Window, monitor and workspace queries; the placement rule |
+| `hypr_ocr_translate/config.py` | Settings and saved position |
 
-Saved position, size, direction and theme: `~/.local/state/screen-translator/state.json`.
-Log: `~/.local/state/screen-translator/screen-translator.log`.
-
-## Requirements
-
-Arch packages: `python` (3.11+), `python-gobject`, `gtk4`, `python-pillow`, `tesseract`, `tesseract-data-deu`, `tesseract-data-eng`,
-`grim`, `slurp`, `wl-clipboard`.
+Saved position, size, direction and theme: `~/.local/state/hypr-ocr-translate/state.json`.
+Log: `~/.local/state/hypr-ocr-translate/hypr-ocr-translate.log`.

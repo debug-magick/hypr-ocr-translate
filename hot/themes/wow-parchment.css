@@ -1,7 +1,7 @@
 /* name: WoW Parchment */
 /* Quest-log style: dark brown text on parchment, red buttons. */
 
-window.screen-translator {
+window.hypr-ocr-translate {
   background-color: #dcc79a;
   background-image: radial-gradient(ellipse at center, #f1e3bd 0%, #dcc595 65%, #b99a62 100%);
   color: #2b1a0e;

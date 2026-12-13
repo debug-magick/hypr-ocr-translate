@@ -12,7 +12,7 @@ import time
 from logging.handlers import RotatingFileHandler
 
 from . import config, ipc
-from src.usage import USAGE
+from .usage import USAGE
 
 help_commands = ("-h", "--help", "help")
 valid_commands = (*ipc.COMMANDS, "daemon")
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(0.1)
             if ipc.send("ping" if command == "daemon" else command):
                 return 0
-        print("screen-translator: another copy is starting but does not answer",
+        print("hypr-ocr-translate: another copy is starting but does not answer",
               file=sys.stderr)
         return 1
 
@@ -61,7 +61,7 @@ def _resolve_args (sysArgs: list[str], directlyPassedArgs: list[str] | None) -> 
     return sysArgs[1:] if directlyPassedArgs is None else directlyPassedArgs
 
 
-def _are_args_invalid (command: str, args: list[str] | None) -> bool:
+def _are_args_invalid (command: str, args: list[str]) -> bool:
     return command not in valid_commands or len(args) > 1
 
 

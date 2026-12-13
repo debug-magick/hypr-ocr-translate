@@ -2,7 +2,7 @@
 /* A dark game panel: bronze frame, gold serif headings, red buttons with
    gold lettering, narrow chat-style body text. */
 
-window.screen-translator {
+window.hypr-ocr-translate {
   background-color: #0c0a08;
   background-image: linear-gradient(to bottom, #221a12, #0e0b08 45%, #0a0806 80%, #17110b);
   color: #ffffff;

@@ -6,8 +6,9 @@ import os
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import TypedDict, cast
 
-APP_NAME = "screen-translator"
+APP_NAME = "hypr-ocr-translate"
 
 _home = Path.home()
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or _home / ".config") / APP_NAME
@@ -16,17 +17,17 @@ RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
 
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 STATE_FILE = STATE_DIR / "state.json"
-LOG_FILE = STATE_DIR / "screen-translator.log"
+LOG_FILE = STATE_DIR / f"{APP_NAME}.log"
 SOCKET_PATH = RUNTIME_DIR / f"{APP_NAME}.sock"
 LOCK_PATH = RUNTIME_DIR / f"{APP_NAME}.lock"
 
 log = logging.getLogger(APP_NAME)
 
 CONFIG_TEMPLATE = """\
-# Screen Translator settings.
+# Hypr OCR Translate settings.
 # Translation and OCR settings apply on the next translation.
 # Window settings (font_size, buttons, button_style) apply after a restart:
-# screen-translator quit
+# hypr-ocr-translate quit
 
 # Which service translates: "deepl" or "google". Applies on the next translation.
 translator = "deepl"
@@ -53,7 +54,7 @@ width = 480
 font_size = 14
 
 # Buttons in the top row, left to right, from "select", "copy" and "hide".
-# The language switch and the Theme menu are always there; Esc, Super+Y and
+# The language switch and the Theme menu are always there; Esc, Super+Shift+Y and
 # Super+Q hide the window even without a "hide" button.
 buttons = ["select", "copy", "hide"]
 
@@ -85,8 +86,18 @@ class Config:
     ocr_scale: int = 3
     ocr_psm: int = 6
     tessdata_dir: str = ""
-    buttons: list = field(default_factory=lambda: list(BUTTON_NAMES))
+    buttons: list[str] = field(default_factory=lambda: list(BUTTON_NAMES))
     button_style: str = "icon"
+
+
+class State(TypedDict):
+    """What save_state writes to state.json."""
+    x: int | None  # monitor-local window position; None = centre it
+    y: int | None
+    width: int
+    height: int
+    direction: str
+    theme: str | None
 
 
 SERVICES = ("deepl", "google")
@@ -114,6 +125,7 @@ def load_config() -> tuple[Config, str | None]:
     ensure_config_file()
     cfg = Config()
     errors: list[str] = []
+    data: dict[str, object]
     try:
         data = tomllib.loads(CONFIG_FILE.read_text())
     except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -155,15 +167,18 @@ def load_config() -> tuple[Config, str | None]:
     return cfg, "; ".join(errors) or None
 
 
-def load_state() -> dict:
+def load_state() -> dict[str, object]:
+    """The saved state as it is in the file: check each value before using it,
+    since the file may be from an older version or edited by hand."""
     try:
         state = json.loads(STATE_FILE.read_text())
-        return state if isinstance(state, dict) else {}
+        # JSON object keys are always strings; values are checked by the caller.
+        return cast(dict[str, object], state) if isinstance(state, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
-def save_state(state: dict) -> None:
+def save_state(state: State) -> None:
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = STATE_FILE.with_suffix(".tmp")

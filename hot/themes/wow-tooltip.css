@@ -1,7 +1,7 @@
 /* name: WoW Tooltip */
 /* Item-tooltip style: deep navy, silver frame, gold headings, white text. */
 
-window.screen-translator {
+window.hypr-ocr-translate {
   background-color: #060818;
   background-image: linear-gradient(to bottom, #0b0f2a, #05071a);
   color: #ffffff;

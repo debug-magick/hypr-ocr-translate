@@ -18,9 +18,9 @@ def translate(text: str, source: str, target: str, api_key: str,
     """source/target are "DE" or "EN"."""
     if not api_key:
         raise TranslationError("No DeepL API key. Add deepl_api_key to "
-                               "~/.config/screen-translator/config.toml")
+                               "~/.config/hypr-ocr-translate/config.toml")
     target_code = english_variant if target == "EN" else target
-    body = {"text": [text], "source_lang": source, "target_lang": target_code}
+    body: dict[str, object] = {"text": [text], "source_lang": source, "target_lang": target_code}
     if formality and formality != "default" and target == "DE":
         body["formality"] = formality
 
@@ -35,7 +35,7 @@ def translate(text: str, source: str, target: str, api_key: str,
 def _describe(status: int, message: str) -> str:
     known = {
         403: "DeepL rejected the API key. Check deepl_api_key in "
-             "~/.config/screen-translator/config.toml",
+             "~/.config/hypr-ocr-translate/config.toml",
         429: "Too many requests to DeepL. Wait a moment and try again",
         456: "DeepL monthly character quota is used up",
     }

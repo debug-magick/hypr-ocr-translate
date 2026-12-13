@@ -1,9 +1,10 @@
+# pyright: basic
 """The popup: an ordinary GTK 4 window that Hyprland keeps floating.
 
 Being a normal window, it moves with Super+drag, resizes with Super+right-drag
-and lives on one workspace like everything else. A window rule in
-~/.config/hypr/custom.lua makes it float, so opening it never re-tiles other
-windows. Hiding closes the window; before it opens again the app adds a
+and lives on one workspace like everything else. A window rule in the
+Hyprland config (see the README) makes it float, so opening it never re-tiles
+other windows. Hiding closes the window; before it opens again the app adds a
 window rule that puts it back where it was and at the size it had.
 """
 
@@ -12,6 +13,7 @@ import os
 import signal
 import subprocess
 import threading
+from collections.abc import Callable
 
 os.environ["GDK_BACKEND"] = "wayland"
 
@@ -42,36 +44,49 @@ import gi  # noqa: E402
 
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+
+# The stubs describe these modules, but there is no source for Pylance to find:
+# GObject introspection builds them at runtime.
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402  # pyright: ignore[reportMissingModuleSource]
 
 from . import capture, config, hypr, ipc, themes, translators  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-APP_ID = "dev.local.ScreenTranslator"  # the window class Hyprland sees
-CLASS_REGEX = r"^dev\\.local\\.ScreenTranslator$"  # as written inside a Lua string
+APP_ID = "dev.local.HyprOcrTranslate"  # the window class Hyprland sees
+CLASS_REGEX = r"^dev\\.local\\.HyprOcrTranslate$"  # as written inside a Lua string
 # direction -> (source, target) language
 DIRECTIONS = {"de-en": ("DE", "EN"), "en-de": ("EN", "DE")}
 LANGUAGE_NAMES = {"DE": "German", "EN": "English"}
 AUTO_TRANSLATE_DELAY_MS = 500  # pause after typing before translating
 DEFAULT_HEIGHT = 300
-HINT = "Super^+Y: read text from the screen · typing translates after a pause"
+HINT = "Super+Y: read text from the screen · typing translates after a pause"
+
+# What a button runs when clicked; it gets the button.
+ButtonCallback = Callable[[Gtk.Button], object]
+
+
+def _int_or_none(value: object) -> int | None:
+    return value if isinstance(value, int) else None
 
 
 class TranslatorApp:
-    def __init__(self, initial_command: str | None):
+    def __init__(self, initial_command: str | None) -> None:
         self.initial_command = initial_command
         self.cfg, self.cfg_error = config.load_config()
         state = config.load_state()
-        self.direction = state.get("direction") if state.get("direction") in DIRECTIONS else "de-en"
+        direction = state.get("direction")
+        self.direction = (direction if isinstance(direction, str) and direction in DIRECTIONS
+                          else "de-en")
         # Remembered window geometry; x/y are monitor-local, None = centre it.
-        self.x: int | None = state.get("x") if isinstance(state.get("x"), int) else None
-        self.y: int | None = state.get("y") if isinstance(state.get("y"), int) else None
-        self.width = int(state.get("width") or self.cfg.width)
-        self.height = int(state.get("height") or DEFAULT_HEIGHT)
+        self.x: int | None = _int_or_none(state.get("x"))
+        self.y: int | None = _int_or_none(state.get("y"))
+        self.width = _int_or_none(state.get("width")) or self.cfg.width
+        self.height = _int_or_none(state.get("height")) or DEFAULT_HEIGHT
         if self.x is not None and self.x < 0 or self.y is not None and self.y < 0:
             self.x = self.y = None
-        self.theme_id: str | None = state.get("theme")
+        theme = state.get("theme")
+        self.theme_id: str | None = theme if isinstance(theme, str) else None
         self.busy = False  # a screen selection is in progress
         self.request_id = 0  # newest translation request; older replies are dropped
         self.last_request: tuple[str, str] | None = None  # (direction, text) last sent
@@ -90,9 +105,11 @@ class TranslatorApp:
 
     # ---------------------------------------------------------------- lifecycle
 
-    def _on_startup(self, _app) -> None:
+    def _on_startup(self, _app: Gtk.Application) -> None:
         self.app.hold()  # keep running while the window is hidden
         display = Gdk.Display.get_default()
+        if display is None:  # can't happen: GTK exits before "startup" without one
+            raise RuntimeError("no display to open the window on")
         # No system beep on Backspace in an empty box and similar no-op keys.
         # This changes only this process, not the desktop-wide setting.
         Gtk.Settings.get_for_display(display).set_property("gtk-error-bell", False)
@@ -120,12 +137,12 @@ class TranslatorApp:
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, self._quit)
         log.info("Started")
 
-    def _on_activate(self, _app) -> None:
+    def _on_activate(self, _app: Gtk.Application) -> None:
         if self.initial_command:
             self.handle_command(self.initial_command)
             self.initial_command = None
 
-    def _on_shutdown(self, _app) -> None:
+    def _on_shutdown(self, _app: Gtk.Application) -> None:
         self._remember_geometry()
         self._save_state()
         self.server.close()
@@ -152,8 +169,8 @@ class TranslatorApp:
     # ------------------------------------------------------------------ window
 
     def _build_window(self) -> None:
-        win = Gtk.Window(application=self.app, title="Screen Translator")
-        win.add_css_class("screen-translator")
+        win = Gtk.Window(application=self.app, title="Hypr OCR Translate")
+        win.add_css_class("hypr-ocr-translate")
         win.set_decorated(False)  # no GTK title bar; Hyprland draws the border
         win.set_default_size(self.width, self.height)
         win.connect("close-request", self._on_close_request)
@@ -175,12 +192,13 @@ class TranslatorApp:
         self.theme_button.set_create_popup_func(self._fill_theme_menu)  # re-read each time
         header.append(self.theme_button)
         # The buttons and their look come from config.toml (buttons, button_style).
-        actions = {
+        # name -> (icons to try, label, tooltip, callback)
+        actions: dict[str, tuple[tuple[str, ...], str, str, ButtonCallback]] = {
             "select": (("view-fullscreen-symbolic", "zoom-select-symbolic"), "Select",
-                       "Read text from the screen (Super+Shift+Y)", lambda *_: self.start_capture()),
+                       "Read text from the screen (Super+Y)", lambda *_: self.start_capture()),
             "copy": (("edit-copy-symbolic",), "Copy", "Copy the translation",
                      self.copy_translation),
-            "hide": (("window-close-symbolic",), "Hide", "Hide (Esc or Super+Y)",
+            "hide": (("window-close-symbolic",), "Hide", "Hide (Esc or Super+Shift+Y)",
                      lambda *_: self.hide()),
         }
         for name in self.cfg.buttons:
@@ -212,12 +230,12 @@ class TranslatorApp:
         self._update_direction_labels()
         if self.cfg_error:
             self._set_status(self.cfg_error, error=True)
-        elif translators.missing_key_message(self.cfg):
-            self._set_status(translators.missing_key_message(self.cfg), error=True)
+        elif missing_key := translators.missing_key_message(self.cfg):
+            self._set_status(missing_key, error=True)
         else:
             self._set_status(HINT)
 
-    def _button(self, label: str, tooltip: str, callback) -> Gtk.Button:
+    def _button(self, label: str, tooltip: str, callback: ButtonCallback) -> Gtk.Button:
         button = Gtk.Button(label=label)
         button.set_tooltip_text(tooltip)
         button.set_focus_on_click(False)
@@ -225,12 +243,12 @@ class TranslatorApp:
         return button
 
     def _action_button(self, icon_names: tuple[str, ...], label: str, tooltip: str,
-                       callback, style: str) -> Gtk.Button:
+                       callback: ButtonCallback, style: str) -> Gtk.Button:
         """A button as text, icon or icon+text. Without a usable icon it shows the text."""
         button = self._button(label, tooltip, callback)
         if style == "text":
             return button
-        icon_theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        icon_theme = Gtk.IconTheme.get_for_display(button.get_display())
         icon = next((name for name in icon_names if icon_theme.has_icon(name)), None)
         if icon is None:
             return button
@@ -271,7 +289,8 @@ class TranslatorApp:
         scroller.set_child(child)
         return scroller
 
-    def _on_key(self, _ctrl, keyval, _keycode, state) -> bool:
+    def _on_key(self, _ctrl: Gtk.EventControllerKey, keyval: int, _keycode: int,
+                state: Gdk.ModifierType) -> bool:
         if keyval == Gdk.KEY_Escape:
             self.hide()
             return True
@@ -280,9 +299,9 @@ class TranslatorApp:
             return True
         return False
 
-    def _on_close_request(self, _win) -> bool:
+    def _on_close_request(self, _win: Gtk.Window) -> bool:
         # Super+Q or any other "close window" only hides it; the app stays
-        # running for the next Super+Y.
+        # running for the next key press.
         self.hide()
         return True
 
@@ -304,12 +323,13 @@ class TranslatorApp:
                              error=True)
         log.info("Theme: %s", theme.id)
 
-    def _on_css_error(self, _provider, section, error) -> None:
+    def _on_css_error(self, _provider: Gtk.CssProvider, section: Gtk.CssSection,
+                      error: GLib.Error) -> None:
         line = section.get_start_location().lines + 1
         self.css_errors.append(f"line {line}: {error.message}")
         log.warning("Theme CSS line %s: %s", line, error.message)
 
-    def _fill_theme_menu(self, _button) -> None:
+    def _fill_theme_menu(self, _button: Gtk.MenuButton) -> None:
         menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for theme in themes.available():
             row = Gtk.Box(spacing=6)
@@ -324,18 +344,20 @@ class TranslatorApp:
             item.connect("clicked", self._on_theme_chosen, theme.id)
             menu.append(item)
         folder = Gtk.Button(label="Your own themes…", tooltip_text=str(themes.USER_DIR))
-        folder.get_child().set_xalign(0)
+        label = folder.get_child()  # the Gtk.Label that label= created
+        if isinstance(label, Gtk.Label):
+            label.set_xalign(0)
         folder.add_css_class("st-menu-item")
         folder.connect("clicked", self._open_themes_folder)
         menu.append(Gtk.Separator())
         menu.append(folder)
         self.theme_popover.set_child(menu)
 
-    def _on_theme_chosen(self, _button, theme_id: str) -> None:
+    def _on_theme_chosen(self, _button: Gtk.Button, theme_id: str) -> None:
         self.theme_popover.popdown()
         self.apply_theme(theme_id)
 
-    def _open_themes_folder(self, *_args) -> None:
+    def _open_themes_folder(self, *_args: object) -> None:
         self.theme_popover.popdown()
         try:
             themes.USER_DIR.mkdir(parents=True, exist_ok=True)
@@ -349,15 +371,18 @@ class TranslatorApp:
 
     # ----------------------------------------------------------- show and hide
 
-    def _window_info(self) -> dict | None:
+    def _window_info(self) -> hypr.Client | None:
         return hypr.find_window(os.getpid(), APP_ID)
 
     def _on_active_workspace(self) -> bool:
         info = self._window_info()
         if info is None:
             return True  # not under Hyprland: treat as here
-        workspace = info.get("workspace") or {}
-        return workspace.get("id") == hypr.active_workspace_id()
+        try:
+            workspace_id = info["workspace"]["id"]
+        except (KeyError, TypeError):
+            workspace_id = None  # a Hyprland version that reports it differently
+        return workspace_id == hypr.active_workspace_id()
 
     def toggle(self) -> None:
         if self.win.get_visible() and self._on_active_workspace():
@@ -390,7 +415,7 @@ class TranslatorApp:
         self.corner_radius = radius
         if radius:  # 0 or unknown: leave the theme's own corners alone
             self.corner_css.load_from_string(
-                f"window.screen-translator, window.screen-translator > .st-body "
+                f"window.hypr-ocr-translate, window.hypr-ocr-translate > .st-body "
                 f"{{ border-radius: {radius}px; }}")
         else:
             self.corner_css.load_from_string("")
@@ -454,7 +479,7 @@ class TranslatorApp:
         self.source_caption.set_text(LANGUAGE_NAMES[source])
         self.target_caption.set_text(LANGUAGE_NAMES[target])
 
-    def swap_direction(self, *_args) -> None:
+    def swap_direction(self, *_args: object) -> None:
         self._cancel_pending_translation()
         self.direction = "en-de" if self.direction == "de-en" else "de-en"
         source_text = self._get_text(self.source_view)
@@ -471,7 +496,7 @@ class TranslatorApp:
         self._update_direction_labels()
         self._save_state()
 
-    def copy_translation(self, *_args) -> None:
+    def copy_translation(self, *_args: object) -> None:
         text = self._get_text(self.target_view).strip()
         if not text:
             self._set_status("Nothing to copy yet")
@@ -528,7 +553,7 @@ class TranslatorApp:
         self.show()
         if error:
             self._set_status(error, error=True)
-        elif not text.strip():
+        elif text is None or not text.strip():
             self._set_status("No text found in that area. Try selecting it more tightly",
                              error=True)
         else:
@@ -544,7 +569,7 @@ class TranslatorApp:
             GLib.source_remove(self.pending_translation)
             self.pending_translation = 0
 
-    def _on_source_changed(self, _buffer) -> None:
+    def _on_source_changed(self, _buffer: Gtk.TextBuffer) -> None:
         """Typing: translate once there has been a pause."""
         if self.updating_text:
             return

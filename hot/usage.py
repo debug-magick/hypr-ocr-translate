@@ -1,5 +1,5 @@
 USAGE = """\
-usage: screen-translator [COMMAND]
+usage: hypr-ocr-translate [COMMAND]
 
   toggle    show the popup, or hide it if it is showing (default)
   show      show the popup
@@ -8,4 +8,4 @@ usage: screen-translator [COMMAND]
   daemon    start in the background without showing anything
   quit      stop the running app
 
-Settings: ~/.config/screen-translator/config.toml"""
+Settings: ~/.config/hypr-ocr-translate/config.toml"""

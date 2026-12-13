@@ -1,7 +1,7 @@
 """Themes are GTK CSS files.
 
 Built-in ones live next to this file in themes/. Files in
-~/.config/screen-translator/themes/ are added to the list, and one with the
+~/.config/hypr-ocr-translate/themes/ are added to the list, and one with the
 same file name as a built-in theme replaces it. A comment like
 /* name: WoW Gold */ on the first lines gives the name shown in the menu.
 """
@@ -19,7 +19,7 @@ DEFAULT_THEME = "wow-gold"
 _NAME = re.compile(r"/\*\s*name:\s*(.+?)\s*\*/")
 
 USER_README = f"""\
-Screen Translator: your own themes
+Hypr OCR Translate: your own themes
 
 Every .css file in this folder appears in the window's Theme menu.
 The easiest start is a copy of a built-in theme:
@@ -31,7 +31,7 @@ A file named like a built-in theme (e.g. wow-gold.css) replaces it.
 Pick the theme again in the menu to reload it after editing.
 
 Parts of the window you can style (GTK CSS):
-  window.screen-translator          the window background
+  window.hypr-ocr-translate         the window background
   .st-body                          the area inside it (padding, frame, font-family)
   .st-header                        the top row (language switch, Theme, buttons)
   .st-body button                   buttons; .st-accent is the language switch

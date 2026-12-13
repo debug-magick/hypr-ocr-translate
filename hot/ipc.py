@@ -1,6 +1,6 @@
 """Tiny Unix-socket protocol so a key press can talk to the running app.
 
-`screen-translator toggle` connects, sends "toggle\\n" and exits within a few
+`hypr-ocr-translate toggle` connects, sends "toggle\\n" and exits within a few
 milliseconds. If nothing is listening, the caller starts the app instead.
 """
 
@@ -8,7 +8,7 @@ import logging
 import os
 import socket
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from .config import SOCKET_PATH
 
@@ -30,9 +30,12 @@ def send(command: str, timeout: float = 1.0) -> bool:
 
 
 class Server:
-    """Accepts commands on a background thread and hands them to `handler`."""
+    """Accepts commands on a background thread and hands them to `handler`.
 
-    def __init__(self, handler: Callable[[str], None]):
+    Whatever `handler` returns is ignored.
+    """
+
+    def __init__(self, handler: Callable[[str], object]) -> None:
         self._handler = handler
         self._sock: socket.socket | None = None
 

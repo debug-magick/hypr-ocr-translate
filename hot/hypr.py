@@ -3,6 +3,37 @@
 import json
 import os
 import socket
+from typing import TypedDict, cast
+
+# The parts of Hyprland's JSON replies this app reads. The replies have more
+# fields; these list only the ones used here.
+
+
+class Workspace(TypedDict):
+    id: int
+    name: str
+
+
+class Monitor(TypedDict):
+    id: int
+    x: int  # layout coordinates of the top-left corner
+    y: int
+    width: int  # in physical pixels
+    height: int
+    scale: float
+    transform: int  # 1 and 3 (and 5, 7) are rotated by 90 degrees
+
+
+# "class" is a Python keyword, so this one needs the call syntax.
+Client = TypedDict("Client", {
+    "pid": int,
+    "class": str,
+    "mapped": bool,
+    "at": list[int],  # layout coordinates of the top-left corner
+    "size": list[int],
+    "monitor": int,
+    "workspace": Workspace,
+})
 
 
 def _socket_path() -> str | None:
@@ -23,7 +54,7 @@ def request(payload: str) -> str | None:
             sock.settimeout(1.0)
             sock.connect(path)
             sock.sendall(payload.encode())
-            chunks = []
+            chunks: list[bytes] = []
             while chunk := sock.recv(65536):
                 chunks.append(chunk)
         return b"".join(chunks).decode(errors="replace")
@@ -31,8 +62,11 @@ def request(payload: str) -> str | None:
         return None
 
 
-def query(command: str):
-    """Run a hyprctl query such as "clients" and return the parsed JSON, or None."""
+def query(command: str) -> object:
+    """Run a hyprctl query such as "clients" and return the parsed JSON, or None.
+
+    The result is whatever JSON came back; check its shape before using it.
+    """
     reply = request(f"j/{command}")
     try:
         return json.loads(reply) if reply is not None else None
@@ -40,44 +74,45 @@ def query(command: str):
         return None
 
 
+def _field(data: object, key: str) -> object:
+    """data[key] if data is a JSON object, else None."""
+    return cast(dict[str, object], data).get(key) if isinstance(data, dict) else None
+
+
 def lua(code: str) -> str | None:
     """Run Lua inside Hyprland (like `hyprctl repl`); returns its result or error text."""
     return request(f"repl {code}")
 
 
-def monitors() -> list[dict]:
+def monitors() -> list[Monitor]:
     result = query("monitors")
-    return result if isinstance(result, list) else []
+    return cast(list[Monitor], result) if isinstance(result, list) else []
 
 
 def window_rounding() -> int | None:
     """Corner radius Hyprland gives windows (decoration:rounding), or None."""
-    option = query("getoption decoration:rounding")
-    if isinstance(option, dict) and isinstance(option.get("int"), int):
-        return option["int"]
-    return None
+    rounding = _field(query("getoption decoration:rounding"), "int")
+    return rounding if isinstance(rounding, int) else None
 
 
 def active_workspace_id() -> int | None:
-    workspace = query("activeworkspace")
-    if isinstance(workspace, dict) and isinstance(workspace.get("id"), int):
-        return workspace["id"]
-    return None
+    workspace_id = _field(query("activeworkspace"), "id")
+    return workspace_id if isinstance(workspace_id, int) else None
 
 
-def find_window(pid: int, window_class: str) -> dict | None:
+def find_window(pid: int, window_class: str) -> Client | None:
     """This app's mapped window, as `hyprctl clients -j` describes it."""
     clients = query("clients")
     if not isinstance(clients, list):
         return None
-    for client in clients:
+    for client in cast(list[Client], clients):
         if (client.get("pid") == pid and client.get("class") == window_class
                 and client.get("mapped", True)):
             return client
     return None
 
 
-def monitor_local_position(client: dict) -> tuple[int, int] | None:
+def monitor_local_position(client: Client) -> tuple[int, int] | None:
     """A window's top-left corner relative to its monitor."""
     try:
         x, y = client["at"]
@@ -99,8 +134,8 @@ def place_next_window(class_regex: str, x: int | None, y: int | None,
     """
     where = f'move = "{int(x)} {int(y)}"' if x is not None and y is not None else "center = true"
     code = (
-        "if screen_translator_rule then screen_translator_rule:set_enabled(false) end "
-        "screen_translator_rule = hl.window_rule({ name = 'screen-translator-placement', "
+        "if hypr_ocr_translate_rule then hypr_ocr_translate_rule:set_enabled(false) end "
+        "hypr_ocr_translate_rule = hl.window_rule({ name = 'hypr-ocr-translate-placement', "
         f"match = {{ class = '{class_regex}' }}, {where}, "
         f'size = "{int(width)} {int(height)}" }}) '
         "return 'ok'"

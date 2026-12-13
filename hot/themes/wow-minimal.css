@@ -7,7 +7,7 @@
 /* Plain black at the strength of the chat backing: it darkens the scene by
    about a third and keeps its colours (Hyprland's 0.9 inactive opacity is
    applied on top). */
-window.screen-translator {
+window.hypr-ocr-translate {
   background-color: rgba(0, 0, 0, 0.36);
   color: #ffc0c0;
 }

@@ -6,7 +6,7 @@
    parchment scroll like the game's event messages. Colours and free fonts
    only, no game artwork. */
 
-window.screen-translator {
+window.hypr-ocr-translate {
   background-color: #12141a;
   background-image: linear-gradient(to bottom, #222631, #12141a 50%, #0b0c10);
   color: #eadfc4;
