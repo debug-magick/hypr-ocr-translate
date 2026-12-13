@@ -1,4 +1,4 @@
-# Maintainer: debug-magick
+# Maintainer: debug-magick <vlaluk352@gmail.com>
 pkgname=hypr-ocr-translate-git
 _pkgname=hypr-ocr-translate
 pkgver=r2.31fb52b
@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="Hyprland popup that OCRs text on screen and translates it between German and English (DeepL / Google)"
 arch=('any')
 url="https://github.com/debug-magick/hypr-ocr-translate"
-license=('unknown')
+license=('MIT' 'OFL-1.1')
 depends=(
   'python>=3.11'
   'python-gobject'
@@ -50,6 +50,7 @@ exec /usr/bin/python3 -m hot "$@"
 EOF
 
   install -Dm644 README.md "$pkgdir/usr/share/doc/$_pkgname/README.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 hot/themes/fonts/Cinzel-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/Cinzel-OFL.txt"
   install -Dm644 hot/themes/fonts/Marcellus-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/Marcellus-OFL.txt"
 }

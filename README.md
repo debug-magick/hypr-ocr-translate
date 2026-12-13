@@ -184,3 +184,7 @@ to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 
 Saved position, size, direction and theme: `~/.local/state/hypr-ocr-translate/state.json`.
 Log: `~/.local/state/hypr-ocr-translate/hypr-ocr-translate.log`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled fonts in `hot/themes/fonts/` are under the SIL Open Font License 1.1.
