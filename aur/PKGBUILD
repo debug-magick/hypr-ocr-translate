@@ -1,0 +1,55 @@
+# Maintainer: debug-magick
+pkgname=hypr-ocr-translate-git
+_pkgname=hypr-ocr-translate
+pkgver=r2.31fb52b
+pkgrel=1
+pkgdesc="Hyprland popup that OCRs text on screen and translates it between German and English (DeepL / Google)"
+arch=('any')
+url="https://github.com/debug-magick/hypr-ocr-translate"
+license=('unknown')
+depends=(
+  'python>=3.11'
+  'python-gobject'
+  'gtk4'
+  'python-pillow'
+  'tesseract'
+  'tesseract-data-deu'
+  'tesseract-data-eng'
+  'grim'
+  'slurp'
+  'wl-clipboard'
+  'hyprland'
+)
+makedepends=('git')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cd "$_pkgname"
+  python -m compileall -q hot
+}
+
+package() {
+  cd "$_pkgname"
+  local site
+  site=$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+
+  install -d "$pkgdir$site"
+  cp -a hot "$pkgdir$site/"
+
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/$_pkgname" <<'EOF'
+#!/bin/sh
+exec /usr/bin/python3 -m hot "$@"
+EOF
+
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$_pkgname/README.md"
+  install -Dm644 hot/themes/fonts/Cinzel-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/Cinzel-OFL.txt"
+  install -Dm644 hot/themes/fonts/Marcellus-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/Marcellus-OFL.txt"
+}
