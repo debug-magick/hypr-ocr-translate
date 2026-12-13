@@ -27,6 +27,9 @@ through Hyprland's Lua socket.
        tesseract tesseract-data-deu tesseract-data-eng grim slurp wl-clipboard
    ```
 
+   For the [vocabulary cards](#vocabulary-and-anki-cards), optionally also
+   `anki` and `python-simplemma` (AUR).
+
    `tesseract-data-deu` and `tesseract-data-eng` let Tesseract read German
    and English text. Python 3.11 or newer is needed.
 
@@ -96,6 +99,43 @@ The top text box is editable: fix a misread word, or type your own text, and
 the translation follows after a short pause. To answer someone in German,
 switch to **EN → DE**, type your English message, then press **Copy**.
 
+## Vocabulary and Anki cards
+
+The app can count the German words you translate and turn the ones you keep
+looking up into Anki cards, with English on the front and German on the back.
+It is off until you set `vocab = true` in the config.
+
+- Only a single word or a two-word phrase is counted (`sicher`, `guten Morgen`).
+  Longer text is a sentence, not vocabulary, and is ignored. So is text with
+  digits. Both directions count: in EN → DE the German side is the result.
+- A translation counts once the text has stayed unchanged for 2.5 seconds, or
+  when you hide the popup, so pausing in the middle of typing a word does not
+  count the half you typed. Translating the same text again with Ctrl+Enter
+  does not count twice.
+- Counting ignores upper and lower case. With `python-simplemma` installed
+  (AUR), every form of a word adds to the same count, under its dictionary
+  form: `sicheren`, `Sichere` and `sicher` all count as `sicher`, `Häuser` as
+  `Haus`. If the word you translated was in another form, its card gets the
+  dictionary form, translated once more (one extra short request).
+- When a word reaches `vocab_threshold` translations, it becomes a card once,
+  and the status line says so.
+
+**Straight into a deck:** cards go directly into `anki_deck` (created if
+needed) through [AnkiConnect](https://ankiweb.net/shared/info/2055492159), an
+Anki add-on. In Anki: *Tools → Add-ons → Get Add-ons…*, code `2055492159`,
+then restart Anki. Anki only has to be running in the background; you never
+open the import screen. If it is not running, new cards wait and are added
+the next time a card is made or you run `hypr-ocr-translate vocab`. Cards get
+the tag `hypr-ocr-translate`. A card whose English is already in the deck is
+not added twice.
+
+Every card is also written to `~/.local/share/hypr-ocr-translate/cards.tsv`,
+which Anki can import (*File → Import*). The counts are in `vocab.json` in
+the same folder (`"counts": {"sicher": 2, "gemein": 1}`).
+
+`hypr-ocr-translate vocab` lists every counted word with its count, marks the
+ones that have a card, and sends waiting cards to Anki.
+
 ## Themes
 
 Click **Theme** in the window to switch; the change is immediate and
@@ -148,6 +188,11 @@ theme again to reload it. Text size always comes from `font_size`.
 | `ocr_scale` | `3` | How much to enlarge the selection before reading it |
 | `ocr_psm` | `6` | Tesseract layout mode: 6 one block, 4 a column of lines, 3 automatic |
 | `tessdata_dir` | `""` | Custom folder for tesseract language files |
+| `vocab` | `false` | Count translated German words and make Anki cards (see above) |
+| `vocab_threshold` | `3` | How many translations make a word a card |
+| `anki_deck` | `"German"` | Deck the cards go into; `"Parent::Child"` for a sub-deck |
+| `anki_note_type` | `"Basic"` | Note type of the cards: first field front (English), second back (German) |
+| `anki_connect_url` | `"http://127.0.0.1:8765"` | Where AnkiConnect listens |
 
 To restart, run `hypr-ocr-translate quit`; the next key press starts it again.
 
@@ -181,9 +226,11 @@ to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 | `hypr_ocr_translate/ipc.py` | Commands from the key presses |
 | `hypr_ocr_translate/hypr.py` | Window, monitor and workspace queries; the placement rule |
 | `hypr_ocr_translate/config.py` | Settings and saved position |
+| `hot/vocab/` | Word counts and Anki cards: `words.py` decides what counts, `anki.py` talks to AnkiConnect, `__init__.py` keeps the files |
 
 Saved position, size, direction and theme: `~/.local/state/hypr-ocr-translate/state.json`.
 Log: `~/.local/state/hypr-ocr-translate/hypr-ocr-translate.log`.
+Word counts and cards: `~/.local/share/hypr-ocr-translate/`.
 
 ## License
 

@@ -49,7 +49,7 @@ gi.require_version("Gtk", "4.0")
 # GObject introspection builds them at runtime.
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402  # pyright: ignore[reportMissingModuleSource]
 
-from . import capture, config, hypr, ipc, themes, translators  # noqa: E402
+from . import capture, config, hypr, ipc, themes, translators, vocab  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +59,9 @@ CLASS_REGEX = r"^dev\\.local\\.HyprOcrTranslate$"  # as written inside a Lua str
 DIRECTIONS = {"de-en": ("DE", "EN"), "en-de": ("EN", "DE")}
 LANGUAGE_NAMES = {"DE": "German", "EN": "English"}
 AUTO_TRANSLATE_DELAY_MS = 500  # pause after typing before translating
+# A translation counts for the vocabulary once the text has stayed unchanged
+# this long, so pausing halfway through typing a word does not count the half.
+VOCAB_SETTLE_MS = 2500
 DEFAULT_HEIGHT = 300
 HINT = "Super+Y: read text from the screen · typing translates after a pause"
 
@@ -92,6 +95,9 @@ class TranslatorApp:
         self.last_request: tuple[str, str] | None = None  # (direction, text) last sent
         self.pending_translation = 0  # GLib timer for translating after typing stops
         self.updating_text = False  # True while the app itself changes the text
+        self.vocab_timer = 0  # GLib timer for counting a settled translation
+        self.vocab_candidate: tuple[str, str] | None = None  # (German, English) to count
+        self.vocab_last: str | None = None  # German counted last; Ctrl+Enter won't recount it
 
         self.app = Gtk.Application(application_id=APP_ID,
                                    flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -422,6 +428,7 @@ class TranslatorApp:
         log.info("Window corner radius: %s", radius)
 
     def hide(self) -> None:
+        self._count_vocab_now()
         self._close()
 
     def _close(self) -> None:
@@ -574,6 +581,7 @@ class TranslatorApp:
         if self.updating_text:
             return
         self._cancel_pending_translation()
+        self._drop_vocab_candidate()  # the text is still changing
         self.pending_translation = GLib.timeout_add(AUTO_TRANSLATE_DELAY_MS,
                                                     self._translate_after_pause)
 
@@ -588,6 +596,8 @@ class TranslatorApp:
         if not text:
             self.request_id += 1
             self.last_request = None
+            self.vocab_last = None  # cleared: the next text is a new encounter, even if the same
+            self._drop_vocab_candidate()
             self.target_view.get_buffer().set_text("")
             self._set_status(HINT)
             return
@@ -595,6 +605,7 @@ class TranslatorApp:
             return  # unchanged since the last translation; save the quota
         self.last_request = (self.direction, text)
         self.request_id += 1
+        self._drop_vocab_candidate()  # replaced by this request
         source, target = DIRECTIONS[self.direction]
         self._set_status("Translating…")
         threading.Thread(target=self._translate_worker,
@@ -608,16 +619,17 @@ class TranslatorApp:
             result = translators.translate(cfg, text, source, target)
             log.info("Translated %d characters with %s", len(text),
                      translators.display_name(cfg.translator))
-            GLib.idle_add(self._translation_done, request_id, result, cfg_error)
+            GLib.idle_add(self._translation_done, request_id, result, cfg_error, source, text)
         except translators.TranslationError as exc:
-            GLib.idle_add(self._translation_done, request_id, None, str(exc))
+            GLib.idle_add(self._translation_done, request_id, None, str(exc), source, text)
         except Exception:
             log.exception("Translation failed")
             GLib.idle_add(self._translation_done, request_id, None,
-                          f"Something went wrong, see {config.display_path(config.LOG_FILE)}")
+                          f"Something went wrong, see {config.display_path(config.LOG_FILE)}",
+                          source, text)
 
     def _translation_done(self, request_id: int, result: str | None,
-                          error: str | None) -> bool:
+                          error: str | None, source: str, text: str) -> bool:
         if request_id != self.request_id:
             return GLib.SOURCE_REMOVE
         if result is None:
@@ -630,4 +642,47 @@ class TranslatorApp:
             self._set_status(error, error=True)
         else:
             self._set_status(HINT)
+        german, english = (text, result) if source == "DE" else (result, text)
+        self._drop_vocab_candidate()
+        self.vocab_candidate = (german, english)
+        self.vocab_timer = GLib.timeout_add(VOCAB_SETTLE_MS, self._count_vocab_now)
+        return GLib.SOURCE_REMOVE
+
+    # ------------------------------------------------------------- vocabulary
+
+    def _drop_vocab_candidate(self) -> None:
+        if self.vocab_timer:
+            GLib.source_remove(self.vocab_timer)
+            self.vocab_timer = 0
+        self.vocab_candidate = None
+
+    def _count_vocab_now(self) -> bool:
+        """Hand the settled translation to the vocabulary (off the GTK thread:
+        it may translate the word's dictionary form and talk to Anki)."""
+        candidate = self.vocab_candidate
+        self.vocab_timer = 0
+        self.vocab_candidate = None
+        if candidate is None:
+            return GLib.SOURCE_REMOVE
+        german, english = candidate
+        key = " ".join(german.split()).casefold()
+        if key == self.vocab_last:  # the same text again (Ctrl+Enter, or swapped back)
+            return GLib.SOURCE_REMOVE
+        self.vocab_last = key
+        threading.Thread(target=self._vocab_worker, args=(self.request_id, german, english),
+                         name="vocab", daemon=True).start()
+        return GLib.SOURCE_REMOVE
+
+    def _vocab_worker(self, request_id: int, german: str, english: str) -> None:
+        try:
+            news = vocab.record(german, english)
+        except Exception:
+            log.exception("Vocabulary failed")
+            return
+        if news:
+            GLib.idle_add(self._show_vocab_news, request_id, news)
+
+    def _show_vocab_news(self, request_id: int, news: str) -> bool:
+        if request_id == self.request_id:  # don't cover up a newer translation's status
+            self._set_status(news)
         return GLib.SOURCE_REMOVE

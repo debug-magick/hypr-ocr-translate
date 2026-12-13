@@ -20,6 +20,10 @@ depends=(
   'wl-clipboard'
   'hyprland'
 )
+optdepends=(
+  'python-simplemma: count every form of a word as one in the vocabulary (sicheren -> sicher)'
+  'anki: cards for frequently translated words, through the AnkiConnect add-on'
+)
 makedepends=('git')
 provides=("$_pkgname")
 conflicts=("$_pkgname")

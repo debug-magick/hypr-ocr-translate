@@ -24,6 +24,10 @@ def main(argv: list[str] | None = None) -> int:
     if command in help_commands:
         print(USAGE)
         return 0
+    if command == "vocab" and len(args) == 1:  # works without the app running
+        from .vocab import report
+        print(report())
+        return 0
     if _are_args_invalid(command, args):
         print(USAGE, file=sys.stderr)
         return 2

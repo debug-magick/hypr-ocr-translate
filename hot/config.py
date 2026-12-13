@@ -13,6 +13,7 @@ APP_NAME = "hypr-ocr-translate"
 _home = Path.home()
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or _home / ".config") / APP_NAME
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or _home / ".local/state") / APP_NAME
+DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or _home / ".local/share") / APP_NAME
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
 
 CONFIG_FILE = CONFIG_DIR / "config.toml"
@@ -71,6 +72,19 @@ ocr_psm = 6
 
 # Folder with tesseract language files; empty = system default (/usr/share/tessdata)
 tessdata_dir = ""
+
+# Vocabulary: count the German words and two-word phrases you translate
+# (longer text is not counted). When one has been translated vocab_threshold
+# times, it becomes an Anki card: English on the front, German on the back.
+# Cards go straight into anki_deck through the AnkiConnect add-on while Anki
+# is running; otherwise they wait and are added the next time.
+# Counts and cards: ~/.local/share/hypr-ocr-translate/
+vocab = false
+vocab_threshold = 3
+anki_deck = "German"
+# Note type for the cards; its first field is the front, its second the back
+anki_note_type = "Basic"
+anki_connect_url = "http://127.0.0.1:8765"
 """
 
 
@@ -88,6 +102,11 @@ class Config:
     tessdata_dir: str = ""
     buttons: list[str] = field(default_factory=lambda: list(BUTTON_NAMES))
     button_style: str = "icon"
+    vocab: bool = False
+    vocab_threshold: int = 3
+    anki_deck: str = "German"
+    anki_note_type: str = "Basic"
+    anki_connect_url: str = "http://127.0.0.1:8765"
 
 
 class State(TypedDict):
@@ -153,6 +172,9 @@ def load_config() -> tuple[Config, str | None]:
     cfg.width = max(320, min(cfg.width, 1600))
     cfg.font_size = max(8, min(cfg.font_size, 32))
     cfg.ocr_scale = max(1, min(cfg.ocr_scale, 4))
+    cfg.vocab_threshold = max(1, cfg.vocab_threshold)
+    cfg.anki_deck = cfg.anki_deck.strip() or "German"
+    cfg.anki_note_type = cfg.anki_note_type.strip() or "Basic"
 
     names = [str(b).strip().lower() for b in cfg.buttons]
     unknown = [b for b in names if b not in BUTTON_NAMES]
