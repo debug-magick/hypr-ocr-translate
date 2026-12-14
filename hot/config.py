@@ -115,6 +115,7 @@ class State(TypedDict):
     y: int | None
     width: int
     height: int
+    input_height: int  # input caption and box, down to the divider
     direction: str
     theme: str | None
 

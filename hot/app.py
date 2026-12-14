@@ -63,6 +63,9 @@ AUTO_TRANSLATE_DELAY_MS = 500  # pause after typing before translating
 # this long, so pausing halfway through typing a word does not count the half.
 VOCAB_SETTLE_MS = 2500
 DEFAULT_HEIGHT = 300
+# Height of the input part (caption and box) above the divider until the user
+# drags the divider; after that their choice is remembered.
+DEFAULT_INPUT_HEIGHT = 130
 HINT = "Super+Y: read text from the screen · typing translates after a pause"
 
 # What a button runs when clicked; it gets the button.
@@ -86,6 +89,7 @@ class TranslatorApp:
         self.y: int | None = _int_or_none(state.get("y"))
         self.width = _int_or_none(state.get("width")) or self.cfg.width
         self.height = _int_or_none(state.get("height")) or DEFAULT_HEIGHT
+        self.input_height = _int_or_none(state.get("input_height")) or DEFAULT_INPUT_HEIGHT
         if self.x is not None and self.x < 0 or self.y is not None and self.y < 0:
             self.x = self.y = None
         theme = state.get("theme")
@@ -121,6 +125,17 @@ class TranslatorApp:
         Gtk.Settings.get_for_display(display).set_property("gtk-error-bell", False)
         # Both sit above the user's own gtk.css (here a full Breeze theme),
         # which GTK would otherwise let override the window's look.
+        # The divider between the two boxes: a plain gap that shows a faint bar
+        # on hover, unless a theme styles it. Added before the theme, so at the
+        # same priority the theme's rules win.
+        layout_css = Gtk.CssProvider()
+        layout_css.load_from_string(
+            "paned.st-split > separator { min-height: 6px; background: none;"
+            " border: none; box-shadow: none; }"
+            " paned.st-split > separator:hover { background-color: alpha(currentColor, 0.15);"
+            " border-radius: 3px; }")
+        Gtk.StyleContext.add_provider_for_display(
+            display, layout_css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         self.theme_css = Gtk.CssProvider()
         self.theme_css.connect("parsing-error", self._on_css_error)
         self.css_errors: list[str] = []
@@ -211,16 +226,29 @@ class TranslatorApp:
             header.append(self._action_button(*actions[name], self.cfg.button_style))
         body.append(header)
 
+        # The input on top, the translation below, and between them a divider
+        # to drag down when the input is long. Resizing the window changes only
+        # the translation's share; the input keeps the height it was given.
         self.source_caption = self._caption()
         self.source_view = self._text_view(editable=True)
         self.source_view.get_buffer().connect("changed", self._on_source_changed)
-        body.append(self.source_caption)
-        body.append(self._scroller(self.source_view, "st-source", 40, 140, expand=False))
+        source = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        source.append(self.source_caption)
+        source.append(self._scroller(self.source_view, "st-source", 40))
 
         self.target_caption = self._caption()
         self.target_view = self._text_view(editable=False)
-        body.append(self.target_caption)
-        body.append(self._scroller(self.target_view, "st-target", 60, -1, expand=True))
+        target = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        target.append(self.target_caption)
+        target.append(self._scroller(self.target_view, "st-target", 60))
+
+        self.split = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, vexpand=True,
+                               start_child=source, end_child=target,
+                               resize_start_child=False, shrink_start_child=False,
+                               resize_end_child=True, shrink_end_child=False)
+        self.split.set_position(self.input_height)
+        self.split.add_css_class("st-split")
+        body.append(self.split)
 
         # A tiny max width stops long messages from widening the window; they
         # wrap inside the width it has instead.
@@ -283,14 +311,13 @@ class TranslatorApp:
         view.set_bottom_margin(6)
         return view
 
-    def _scroller(self, child: Gtk.Widget, css_class: str, min_height: int,
-                  max_height: int, expand: bool) -> Gtk.ScrolledWindow:
+    def _scroller(self, child: Gtk.Widget, css_class: str,
+                  min_height: int) -> Gtk.ScrolledWindow:
+        """A box that fills its part of the window and scrolls longer text."""
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                       vscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
-                                      propagate_natural_height=not expand,
                                       min_content_height=min_height,
-                                      max_content_height=max_height,
-                                      vexpand=expand)
+                                      vexpand=True)
         scroller.add_css_class(css_class)
         scroller.set_child(child)
         return scroller
@@ -454,9 +481,10 @@ class TranslatorApp:
             pass
 
     def _save_state(self) -> None:
+        self.input_height = self.split.get_position()  # where the divider was dragged
         config.save_state({"x": self.x, "y": self.y, "width": self.width,
-                           "height": self.height, "direction": self.direction,
-                           "theme": self.theme_id})
+                           "height": self.height, "input_height": self.input_height,
+                           "direction": self.direction, "theme": self.theme_id})
 
     # ----------------------------------------------------------------- texts
 

@@ -38,6 +38,7 @@ Parts of the window you can style (GTK CSS):
   .st-body button.st-icon           the icon buttons (Select, Copy); icons use the text colour
   .st-caption                       the GERMAN / ENGLISH labels
   .st-source, .st-target            the boxes around the two texts
+  paned.st-split > separator        the divider between them (dragged to resize)
   .st-source textview               text colour of the top box (same for .st-target);
                                     set color on textview, not on textview text
   .st-status, .st-status.st-error   the line at the bottom
