@@ -59,6 +59,7 @@ CLASS_REGEX = r"^dev\\.local\\.HyprOcrTranslate$"  # as written inside a Lua str
 DIRECTIONS = {"de-en": ("DE", "EN"), "en-de": ("EN", "DE")}
 LANGUAGE_NAMES = {"DE": "German", "EN": "English"}
 AUTO_TRANSLATE_DELAY_MS = 500  # pause after typing before translating
+SWITCH_TRANSLATE_DELAY_MS = 300  # pause after switching languages before translating
 # A translation counts for the vocabulary once the text has stayed unchanged
 # this long, so pausing halfway through typing a word does not count the half.
 VOCAB_SETTLE_MS = 2500
@@ -97,7 +98,9 @@ class TranslatorApp:
         self.busy = False  # a screen selection is in progress
         self.request_id = 0  # newest translation request; older replies are dropped
         self.last_request: tuple[str, str] | None = None  # (direction, text) last sent
-        self.pending_translation = 0  # GLib timer for translating after typing stops
+        # (direction, input) that the result box holds the translation of
+        self.result_for: tuple[str, str] | None = None
+        self.pending_translation = 0  # GLib timer for translating once changes stop
         self.updating_text = False  # True while the app itself changes the text
         self.vocab_timer = 0  # GLib timer for counting a settled translation
         self.vocab_candidate: tuple[str, str] | None = None  # (German, English) to count
@@ -508,6 +511,11 @@ class TranslatorApp:
         finally:
             self.updating_text = False
 
+    def _set_result(self, text: str, translates: tuple[str, str] | None) -> None:
+        """Fill the result box; `translates` is the (direction, input) it translates."""
+        self.target_view.get_buffer().set_text(text)
+        self.result_for = translates if text.strip() else None
+
     def _update_direction_labels(self) -> None:
         source, target = DIRECTIONS[self.direction]
         self.direction_button.set_label(f"{source} → {target}")
@@ -515,21 +523,28 @@ class TranslatorApp:
         self.target_caption.set_text(LANGUAGE_NAMES[target])
 
     def swap_direction(self, *_args: object) -> None:
-        self._cancel_pending_translation()
-        self.direction = "en-de" if self.direction == "de-en" else "de-en"
+        """Switch the languages: the translation moves up into the input and is
+        translated into the other language. Without a translation of the
+        current input (still typing, or it failed), the input itself stays and
+        is translated the other way."""
         source_text = self._get_text(self.source_view)
         target_text = self._get_text(self.target_view)
-        if target_text.strip():
-            self._set_source_text(target_text)
-            self.target_view.get_buffer().set_text(source_text)
-            # The texts already match each other; nothing to send.
-            self.last_request = (self.direction, target_text.strip())
-        else:
-            self.target_view.get_buffer().set_text("")
-            self.last_request = None
-        self.request_id += 1  # a reply still on its way is for the old direction
+        has_result = self.result_for == (self.direction, source_text.strip())
+        self.direction = "en-de" if self.direction == "de-en" else "de-en"
         self._update_direction_labels()
         self._save_state()
+        if has_result:
+            self._set_source_text(target_text)
+            # The old input shows until the new translation replaces it, and a
+            # quick second switch puts both texts back where they were.
+            self._set_result(source_text, (self.direction, target_text.strip()))
+        else:
+            self._set_result("", None)  # for an older input, or in the wrong language
+        self.request_id += 1  # a reply still on its way is for the old direction
+        self.last_request = None  # send even if this text was sent before
+        self._drop_vocab_candidate()
+        # Wait a moment, so quick repeated switches send only the last direction.
+        self._translate_later(SWITCH_TRANSLATE_DELAY_MS)
 
     def copy_translation(self, *_args: object) -> None:
         text = self._get_text(self.target_view).strip()
@@ -593,7 +608,7 @@ class TranslatorApp:
                              error=True)
         else:
             self._set_source_text(text)
-            self.target_view.get_buffer().set_text("")
+            self._set_result("", None)
             self.translate_source()
         return GLib.SOURCE_REMOVE
 
@@ -608,10 +623,13 @@ class TranslatorApp:
         """Typing: translate once there has been a pause."""
         if self.updating_text:
             return
-        self._cancel_pending_translation()
         self._drop_vocab_candidate()  # the text is still changing
-        self.pending_translation = GLib.timeout_add(AUTO_TRANSLATE_DELAY_MS,
-                                                    self._translate_after_pause)
+        self._translate_later(AUTO_TRANSLATE_DELAY_MS)
+
+    def _translate_later(self, delay_ms: int) -> None:
+        """Translate once nothing has changed for delay_ms; each call restarts the wait."""
+        self._cancel_pending_translation()
+        self.pending_translation = GLib.timeout_add(delay_ms, self._translate_after_pause)
 
     def _translate_after_pause(self) -> bool:
         self.pending_translation = 0
@@ -626,7 +644,7 @@ class TranslatorApp:
             self.last_request = None
             self.vocab_last = None  # cleared: the next text is a new encounter, even if the same
             self._drop_vocab_candidate()
-            self.target_view.get_buffer().set_text("")
+            self._set_result("", None)
             self._set_status(HINT)
             return
         if not force and self.last_request == (self.direction, text):
@@ -662,10 +680,11 @@ class TranslatorApp:
             return GLib.SOURCE_REMOVE
         if result is None:
             self.last_request = None  # let the next change (or Ctrl+Enter) retry
-            self.target_view.get_buffer().set_text("")  # an older translation would not match
+            self._set_result("", None)  # an older translation would not match
             self._set_status(error or "Translation failed", error=True)
             return GLib.SOURCE_REMOVE
-        self.target_view.get_buffer().set_text(result)
+        # The reply is current, so the direction has not changed since sending.
+        self._set_result(result, (self.direction, text))
         if error:  # e.g. a mistake in config.toml; the translation itself worked
             self._set_status(error, error=True)
         else:

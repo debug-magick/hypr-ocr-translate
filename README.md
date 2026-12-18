@@ -89,7 +89,7 @@ in the background and responds instantly.
 | **Super+Y** | Select an area of the screen; its text is read and translated |
 | **Super+Shift+Y** | Show or hide the popup |
 | **Super+drag** / **Super+right-drag** | Move / resize, like any window |
-| **DE → EN** | Switch direction; the two texts swap places |
+| **DE → EN** | Switch direction; the translation moves up into the input and is translated into the other language |
 | **Select** (⛶ icon) | Same as Super+Y |
 | **Copy** (copy icon) | Copy the translation, e.g. to paste into WoW chat |
 | Hide button, **Esc** or **Super+Q** | Hide (Super+Shift+Y brings it back) |
