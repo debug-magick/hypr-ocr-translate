@@ -430,13 +430,26 @@ class TranslatorApp:
         """Open on the current workspace, where it was last placed."""
         if self.win.get_visible():
             if self._on_active_workspace():
+                self._focus_input()
                 return
             self._close()  # it is on another workspace: reopen it here
         if not hypr.place_next_window(CLASS_REGEX, self.x, self.y, self.width, self.height):
             log.warning("Could not set the window placement rule")
         self._match_window_corners()
         self.win.set_default_size(self.width, self.height)
+        self._focus_input()  # before mapping, so GTK does not pick the first button
         self.win.set_visible(True)
+
+    def _focus_input(self) -> None:
+        """Put the cursor at the end of the input, ready for typing.
+
+        The text is not selected: a selection would become the primary
+        selection and replace what middle-click pastes, e.g. text just
+        selected in a browser to paste in here. Ctrl+A selects it all.
+        """
+        buffer = self.source_view.get_buffer()
+        buffer.place_cursor(buffer.get_end_iter())
+        self.win.set_focus(self.source_view)
 
     def _match_window_corners(self) -> None:
         """Round the theme's frame exactly like Hyprland rounds the window.
