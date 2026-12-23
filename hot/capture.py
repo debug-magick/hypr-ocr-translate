@@ -44,14 +44,10 @@ def _layout_bounds() -> tuple[float, float, float, float] | None:
     """Bounding box of all monitors in layout (logical) coordinates."""
     boxes: list[tuple[float, float, float, float]] = []
     for mon in hypr.monitors():
-        try:
-            scale = float(mon.get("scale") or 1)
-            width, height = mon["width"] / scale, mon["height"] / scale
-            if mon.get("transform", 0) % 2 == 1:  # rotated 90/270 degrees
-                width, height = height, width
-            boxes.append((mon["x"], mon["y"], mon["x"] + width, mon["y"] + height))
-        except (KeyError, TypeError, ZeroDivisionError):
-            continue
+        box = hypr.monitor_box(mon)
+        if box is not None:
+            x, y, width, height = box
+            boxes.append((x, y, x + width, y + height))
     if not boxes:
         return None
     return (

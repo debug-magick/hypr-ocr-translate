@@ -12,6 +12,14 @@ on the workspace where you opened it. It reopens where you left it, at the
 size you gave it, also after a restart. Opening it on another workspace brings
 it to that one.
 
+**Super+Y** opens it differently: as a compact popup right beside the text you
+selected, only as tall as the two texts need. It goes above the selection;
+when there is no room there (a selection at the top of the screen), it goes on
+the side of the selection that faces the middle of the screen. A click
+anywhere outside it closes it. If the window is already open on this
+workspace, the text goes into it instead, as before. The compact popup never
+changes where the normal window opens or its size.
+
 The German text is translated half a second after you stop typing; there is no
 Translate button.
 
@@ -86,7 +94,8 @@ in the background and responds instantly.
 
 | Control | What it does |
 |---|---|
-| **Super+Y** | Select an area of the screen; its text is read and translated |
+| **Super+Y** | Select an area of the screen; its text is read and translated in a compact popup beside it (or in the window, if that is open) |
+| Click outside the compact popup | Close it |
 | **Super+Shift+Y** | Show or hide the popup |
 | **Super+drag** / **Super+right-drag** | Move / resize, like any window |
 | **DE → EN** | Switch direction; the translation moves up into the input and is translated into the other language |
@@ -215,6 +224,17 @@ Lua socket, like `hyprctl repl`) that opens it at that place and size.
 Key presses run `hypr-ocr-translate capture|toggle`, which hands the command
 to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 
+The compact popup has a window rule of its own, with a place worked out from
+the selection and its monitor, leaving out the space bars keep free. Its height
+is measured from its texts before it opens, so it opens once, at its final
+size; it waits up to 1.5 seconds for the translation for that. When its texts
+change while it is open, the app asks Hyprland to resize it, since a floating
+window can't resize itself. While it is open, the app adds mouse binds to
+Hyprland that let every click through; a click outside the popup sends a
+custom event, which the app reads from Hyprland's event socket, and the popup
+closes unless the click was on one of its own menus. The binds are removed
+when the popup closes.
+
 | File | Contents |
 |---|---|
 | `hypr-ocr-translate` | The command; starts the app from this folder |
@@ -224,7 +244,8 @@ to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 | `hypr_ocr_translate/translators/` | The translation services: `deepl.py`, `google.py`, shared errors and requests in `base.py`; `__init__.py` picks the one from the config |
 | `hypr_ocr_translate/themes.py`, `themes/*.css` | Theme list and the built-in themes |
 | `hypr_ocr_translate/ipc.py` | Commands from the key presses |
-| `hypr_ocr_translate/hypr.py` | Window, monitor and workspace queries; the placement rule |
+| `hypr_ocr_translate/hypr.py` | Window, monitor and workspace queries; the placement rules; resizing the popup; clicks outside it |
+| `hot/placement.py` | Where the compact popup goes beside the selected area |
 | `hypr_ocr_translate/config.py` | Settings and saved position |
 | `hot/vocab/` | Word counts and Anki cards: `words.py` decides what counts, `anki.py` talks to AnkiConnect, `__init__.py` keeps the files |
 
