@@ -47,12 +47,14 @@ _load_app_fonts()
 import gi  # noqa: E402
 
 gi.require_version("Gdk", "4.0")
+gi.require_version("Graphene", "1.0")
+gi.require_version("Gsk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Pango", "1.0")
 
 # The stubs describe these modules, but there is no source for Pylance to find:
 # GObject introspection builds them at runtime.
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402  # pyright: ignore[reportMissingModuleSource]
+from gi.repository import Gdk, Gio, GLib, Graphene, Gsk, Gtk, Pango  # noqa: E402  # pyright: ignore[reportMissingModuleSource]
 
 from . import capture, config, hypr, ipc, placement, themes, translators, vocab  # noqa: E402
 
@@ -78,13 +80,15 @@ DEFAULT_INPUT_HEIGHT = 130
 # Smallest heights of the two text boxes in the normal window.
 SOURCE_MIN_HEIGHT = 40
 TARGET_MIN_HEIGHT = 60
-# The compact popup a screen selection opens: it waits this long for the
-# translation, so it opens once at the right size, then opens without it.
-COMPACT_WAIT_MS = 1500
+# The compact popup a screen selection opens.
 COMPACT_GAP = 8  # between the popup and the area, and the popup and the screen edge
 COMPACT_TEXT_SHARE = 0.35  # a text box takes at most this share of the screen height; longer text scrolls
 REFIT_DELAY_MS = 60  # collects quick changes into one resize
 FIRST_FIT_DELAY_MS = 150  # after opening, when the popup's size is checked
+ROLL_MS = 240  # how long the popup takes to grow or shrink, e.g. to roll down the result
+ROLL_STEP_MS = 8  # time between the steps of that
+
+BODY_SPACING = 6  # between the rows of the window
 
 # What a button runs when clicked; it gets the button.
 ButtonCallback = Callable[[Gtk.Button], object]
@@ -92,6 +96,47 @@ ButtonCallback = Callable[[Gtk.Button], object]
 
 def _int_or_none(value: object) -> int | None:
     return value if isinstance(value, int) else None
+
+
+class _Clip(Gtk.Widget):
+    """Holds the result. While `clipping`, it asks for no height of its own
+    and shows as much of the result as the window has room for, from its
+    bottom: the rest is hidden under the input above, so as the compact popup
+    grows, the result slides out from under the input."""
+
+    def __init__(self, child: Gtk.Widget) -> None:
+        super().__init__(overflow=Gtk.Overflow.HIDDEN, hexpand=True, vexpand=True)
+        self.child: Gtk.Widget | None = child
+        child.set_parent(self)
+        self.clipping = False
+
+    def set_clipping(self, clipping: bool) -> None:
+        self.clipping = clipping
+        self.queue_resize()
+
+    def do_measure(self, orientation: Gtk.Orientation, for_size: int
+                   ) -> tuple[int, int, int, int]:
+        if self.child is None:
+            return 0, 0, -1, -1
+        minimum, natural, _, _ = self.child.measure(orientation, for_size)
+        if self.clipping and orientation == Gtk.Orientation.VERTICAL:
+            minimum = 0
+        return minimum, natural, -1, -1
+
+    def do_size_allocate(self, width: int, height: int, baseline: int) -> None:
+        if self.child is None:
+            return
+        child_height = max(height, self.child.measure(Gtk.Orientation.VERTICAL, width)[0])
+        shift = None
+        if child_height > height:  # too little room: push it up, under the input
+            shift = Gsk.Transform.new().translate(Graphene.Point().init(0, height - child_height))
+        self.child.allocate(width, child_height, -1, shift)
+
+    def do_dispose(self) -> None:
+        if self.child is not None:
+            self.child.unparent()
+            self.child = None
+        Gtk.Widget.do_dispose(self)
 
 
 class TranslatorApp:
@@ -118,6 +163,7 @@ class TranslatorApp:
         # (direction, input) that the result box holds the translation of
         self.result_for: tuple[str, str] | None = None
         self.pending_translation = 0  # GLib timer for translating once changes stop
+        self.translating = False  # a translation is on its way and will be shown
         self.updating_text = False  # True while the app itself changes the text
         self.vocab_timer = 0  # GLib timer for counting a settled translation
         self.vocab_candidate: tuple[str, str] | None = None  # (German, English) to count
@@ -129,9 +175,15 @@ class TranslatorApp:
         # Where Hyprland was asked to put the popup; None once the user moved
         # or resized it, after which it keeps the size they gave it.
         self.compact_placed: placement.Rect | None = None
-        self.compact_wait = 0  # GLib timer: open the popup without its translation
+        self.compact_side: str | None = None  # side of the area it is on; it stays there
         self.compact_checked = False  # its place and size were checked after it opened
         self.refit_timer = 0  # GLib timer: fit the open popup to changed texts
+        # Growing or shrinking the popup step by step: GLib timer, start time
+        # (monotonic µs) and the rects it goes from and to.
+        self.roll_timer = 0
+        self.roll_start = 0
+        self.roll_from: placement.Rect = (0, 0, 0, 0)
+        self.roll_to: placement.Rect = (0, 0, 0, 0)
         self.click_watch = hypr.ClickWatch(os.getpid(),
                                            lambda: GLib.idle_add(self._on_click_outside))
 
@@ -232,7 +284,7 @@ class TranslatorApp:
         win.connect("close-request", self._on_close_request)
         self.win = win
 
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=BODY_SPACING)
         body.add_css_class("st-body")
         win.set_child(body)
 
@@ -279,9 +331,11 @@ class TranslatorApp:
         target = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         target.append(self.target_caption)
         target.append(self.target_scroller)
+        self.target_box = target
+        self.result_clip = _Clip(target)
 
         self.split = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, vexpand=True,
-                               start_child=source, end_child=target,
+                               start_child=source, end_child=self.result_clip,
                                resize_start_child=False, shrink_start_child=False,
                                resize_end_child=True, shrink_end_child=False)
         self.split.set_position(self.input_height)
@@ -555,34 +609,30 @@ class TranslatorApp:
         if self.compact_area is None:
             return
         self.click_watch.stop()
-        for timer in (self.compact_wait, self.refit_timer):
+        for timer in (self.refit_timer, self.roll_timer):
             if timer:
                 GLib.source_remove(timer)
-        self.compact_wait = self.refit_timer = 0
-        self.compact_area = self.compact_placed = None
+        self.refit_timer = self.roll_timer = 0
+        self.compact_area = self.compact_placed = self.compact_side = None
+        self.result_clip.set_clipping(False)
         self.source_scroller.set_min_content_height(SOURCE_MIN_HEIGHT)
         self.target_scroller.set_min_content_height(TARGET_MIN_HEIGHT)
         self.split.set_position(self.input_height)
 
-    def _compact_wait_over(self) -> bool:
-        self.compact_wait = 0
-        self._show_compact()  # the translation is slow: open now, it grows when it comes
-        return GLib.SOURCE_REMOVE
-
     def _show_compact(self) -> None:
-        """Open the compact popup beside the selected area."""
-        if self.compact_wait:
-            GLib.source_remove(self.compact_wait)
-            self.compact_wait = 0
+        """Open the compact popup beside the selected area, with only the
+        input showing; the result rolls down below it (see _refit_compact)."""
         if self.compact_area is None or self.win.get_visible():
             return
         self._match_window_corners()  # (its CSS changes no sizes)
-        monitor, (x, y, width, height) = self._compact_placement(self.width)
+        self.result_clip.set_clipping(True)
+        monitor, (x, y, width, height) = self._compact_placement(self.width, opening=True)
         mon_x, mon_y, _, _ = (hypr.monitor_box(monitor) if monitor is not None else None
                               ) or (0, 0, 0, 0)
+        # Hyprland's own animations would stretch the text while it grows.
         if monitor is not None and hypr.place_next_window(
                 POPUP_RULE, CLASS_REGEX, round(x - mon_x), round(y - mon_y),
-                width, height, monitor.get("name")):
+                width, height, monitor.get("name"), no_anim=True):
             self.compact_placed = (x, y, width, height)
         else:
             log.warning("Could not set the popup placement rule")
@@ -592,31 +642,52 @@ class TranslatorApp:
         if not self.click_watch.start():
             log.warning("Could not watch for clicks outside the popup")
         if self.compact_placed is not None:
-            # Check it got that place and size: another rule may have changed them.
+            # Check it got that place and size (another rule may have changed
+            # them), and roll down a result that is already there.
             self.compact_checked = False
             self.refit_timer = GLib.timeout_add(FIRST_FIT_DELAY_MS, self._refit_compact)
 
-    def _compact_placement(self, width: int) -> tuple[hypr.Monitor | None, placement.Rect]:
+    def _compact_placement(self, width: int, opening: bool = False
+                           ) -> tuple[hypr.Monitor | None, placement.Rect]:
         """The monitor and the popup's x, y, width, height (layout coordinates)
-        beside the selected area. Also fits the layout to that size."""
+        beside the selected area, with the result, or without it when
+        `opening`. Also fits the layout to that size.
+
+        It is placed for the height it will have with its result, and grows
+        down into that place: the input stays where it is while the result
+        rolls out below it. While a translation is on its way, that height is
+        a guess: a result about as tall as the input.
+        """
         area = self.compact_area or (0, 0, 0, 0)
         x, y, w, h = area
         monitor = hypr.monitor_at(x + w / 2, y + h / 2)
         usable = hypr.usable_box(monitor) if monitor is not None else None
         if monitor is None or usable is None:
-            return None, (0, 0, width, self._fit_compact_layout(width, 400))
+            input_only, full = self._fit_compact_layout(width, 400)
+            return None, (0, 0, width, input_only if opening else full)
         gap = COMPACT_GAP + hypr.border_size()  # the border is drawn outside the size
         bounds = (usable[0] + gap, usable[1] + gap, usable[2] - 2 * gap, usable[3] - 2 * gap)
         width = max(1, min(width, bounds[2]))
-        height = min(self._fit_compact_layout(width, round(bounds[3] * COMPACT_TEXT_SHARE)),
-                     bounds[3])
-        left, top = placement.beside(area, (width, height), bounds, gap)
-        return monitor, (left, top, width, height)
+        input_only, full = self._fit_compact_layout(width, round(bounds[3] * COMPACT_TEXT_SHARE))
+        if full == input_only and self.translating:
+            # The result takes about the input's height, and the status line
+            # ("Translating…") goes away when it comes.
+            full_later = input_only + self.source_box.measure(Gtk.Orientation.VERTICAL, -1)[0]
+            if self.status.get_visible():
+                full_later -= self.status.measure(Gtk.Orientation.VERTICAL, width)[0] + BODY_SPACING
+        else:
+            full_later = full
+        if opening:
+            self.compact_side = None
+        left, top, self.compact_side = placement.beside(
+            area, (width, min(full_later, bounds[3])), bounds, gap, prefer=self.compact_side)
+        return monitor, (left, top, width, min(input_only if opening else full, bounds[3]))
 
-    def _fit_compact_layout(self, width: int, max_text_height: int) -> int:
+    def _fit_compact_layout(self, width: int, max_text_height: int) -> tuple[int, int]:
         """Give each text box the height of its text (one line when empty, at
-        most max_text_height) and return the window height that leaves no
-        empty space at this width.
+        most max_text_height). Returns the window heights at this width with
+        only the input showing and with the result too (the same while there
+        is no result); neither leaves empty space.
 
         A text view knows its text's height only after it has been shown, so
         the text is measured with Pango, in the view's own font, at the width
@@ -636,14 +707,17 @@ class TranslatorApp:
                            + view.get_top_margin() + view.get_bottom_margin())
             scroller.set_min_content_height(min(text_height, max_text_height))
         self.split.set_position(self.source_box.measure(Gtk.Orientation.VERTICAL, -1)[0])
-        return self.win.measure(Gtk.Orientation.VERTICAL, width)[0]
+        input_only = self.win.measure(Gtk.Orientation.VERTICAL, width)[0]  # the result clipped away
+        if not self._get_text(self.target_view).strip():
+            return input_only, input_only
+        return input_only, input_only + self.target_box.measure(Gtk.Orientation.VERTICAL, -1)[0]
 
     def _queue_refit(self, *_args: object) -> None:
         if self.compact_placed is not None and self.win.get_visible() and not self.refit_timer:
             self.refit_timer = GLib.timeout_add(REFIT_DELAY_MS, self._refit_compact)
 
     def _refit_compact(self) -> bool:
-        """Fit the open popup to its texts again, still beside the area."""
+        """Grow or shrink the open popup to its texts, still beside the area."""
         self.refit_timer = 0
         placed = self.compact_placed
         if placed is None or not self.win.get_visible():
@@ -657,20 +731,49 @@ class TranslatorApp:
         except (KeyError, TypeError, ValueError):
             now = ()
         if len(now) != 4:
-            self.compact_placed = None  # Hyprland can't say where it is
+            self._stop_compact_fitting()  # Hyprland can't say where it is
             return GLib.SOURCE_REMOVE
         if self.compact_checked and any(abs(a - b) > 2 for a, b in zip(now, placed)):
             # The user moved or resized it: from now on it keeps what they gave it.
             log.info("Popup moved by the user; no more fitting")
-            self.compact_placed = None
+            self._stop_compact_fitting()
             return GLib.SOURCE_REMOVE
         self.compact_checked = True
         _, fitted = self._compact_placement(placed[2])
-        self.compact_placed = fitted
-        if fitted != now and not hypr.set_window_geometry(os.getpid(), *fitted):
-            log.warning("Could not resize the popup")
-            self.compact_placed = None
+        if fitted != now:
+            self._roll_to((now[0], now[1], now[2], now[3]), fitted)
         return GLib.SOURCE_REMOVE
+
+    def _stop_compact_fitting(self) -> None:
+        if self.roll_timer:
+            GLib.source_remove(self.roll_timer)
+            self.roll_timer = 0
+        self.compact_placed = None
+
+    def _roll_to(self, start: placement.Rect, end: placement.Rect) -> None:
+        """Move the popup from start to end smoothly. It must be done step by
+        step through Hyprland: a floating window can't resize itself. A new
+        target while moving continues from where it is."""
+        self.roll_from, self.roll_to = start, end
+        self.roll_start = GLib.get_monotonic_time()
+        if not self.roll_timer:
+            self.roll_timer = GLib.timeout_add(ROLL_STEP_MS, self._roll_step)
+
+    def _roll_step(self) -> bool:
+        progress = min(1.0, (GLib.get_monotonic_time() - self.roll_start) / (ROLL_MS * 1000))
+        eased = 1 - (1 - progress) ** 3  # fast at first, gently into place
+        rect = tuple(round(a + (b - a) * eased) for a, b in zip(self.roll_from, self.roll_to))
+        if rect != self.compact_placed:
+            if not hypr.set_window_geometry(os.getpid(), *rect):
+                log.warning("Could not resize the popup")
+                self.roll_timer = 0
+                self._stop_compact_fitting()
+                return GLib.SOURCE_REMOVE
+            self.compact_placed = (rect[0], rect[1], rect[2], rect[3])
+        if progress >= 1:
+            self.roll_timer = 0
+            return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
 
     def _on_click_outside(self) -> bool:
         """A mouse button went down outside the popup: close it, unless the
@@ -795,8 +898,8 @@ class TranslatorApp:
             self.show()
             self._set_status("Reading text…")
         else:
-            # A compact popup opens beside the area once the text is read and
-            # translated. (A compact popup still open is replaced.)
+            # A compact popup opens beside the area once the text is read; the
+            # translation rolls down when it comes. (One still open is replaced.)
             self._close()
             self.compact_area = area
         return GLib.SOURCE_REMOVE
@@ -825,10 +928,7 @@ class TranslatorApp:
             # Even if this text was sent last: its translation is gone now.
             self.translate_source(force=True)
         if compact:
-            if self.result_for is not None:
-                self._show_compact()
-            else:  # open once the translation is in (see _translation_done)
-                self.compact_wait = GLib.timeout_add(COMPACT_WAIT_MS, self._compact_wait_over)
+            self._show_compact()
         return GLib.SOURCE_REMOVE
 
     # ------------------------------------------------------------ translation
@@ -860,6 +960,7 @@ class TranslatorApp:
         text = self._get_text(self.source_view).strip()
         if not text:
             self.request_id += 1
+            self.translating = False
             self.last_request = None
             self.vocab_last = None  # cleared: the next text is a new encounter, even if the same
             self._drop_vocab_candidate()
@@ -872,6 +973,7 @@ class TranslatorApp:
         self.request_id += 1
         self._drop_vocab_candidate()  # replaced by this request
         source, target = DIRECTIONS[self.direction]
+        self.translating = True
         self._set_status("Translating…")
         threading.Thread(target=self._translate_worker,
                          args=(self.request_id, text, source, target),
@@ -897,12 +999,11 @@ class TranslatorApp:
                           error: str | None, source: str, text: str) -> bool:
         if request_id != self.request_id:
             return GLib.SOURCE_REMOVE
+        self.translating = False
         if result is None:
             self.last_request = None  # let the next change (or Ctrl+Enter) retry
             self._set_result("", None)  # an older translation would not match
             self._set_status(error or "Translation failed", error=True)
-            if self.compact_wait:
-                self._show_compact()  # with the error
             return GLib.SOURCE_REMOVE
         # The reply is current, so the direction has not changed since sending.
         self._set_result(result, (self.direction, text))
@@ -914,8 +1015,6 @@ class TranslatorApp:
         self._drop_vocab_candidate()
         self.vocab_candidate = (german, english)
         self.vocab_timer = GLib.timeout_add(VOCAB_SETTLE_MS, self._count_vocab_now)
-        if self.compact_wait:
-            self._show_compact()  # the popup waited for this translation
         return GLib.SOURCE_REMOVE
 
     # ------------------------------------------------------------- vocabulary

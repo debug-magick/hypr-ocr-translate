@@ -13,7 +13,9 @@ size you gave it, also after a restart. Opening it on another workspace brings
 it to that one.
 
 **Super+Y** opens it differently: as a compact popup right beside the text you
-selected, only as tall as the two texts need. It goes above the selection;
+selected, only as tall as the two texts need. It opens with the text it read
+as soon as that is done, and the translation slides out from under it when it
+comes, while the text it read stays where it is. It goes above the selection;
 when there is no room there (a selection at the top of the screen), it goes on
 the side of the selection that faces the middle of the screen. A click
 anywhere outside it closes it. If the window is already open on this
@@ -226,10 +228,15 @@ to the running app over a Unix socket in `$XDG_RUNTIME_DIR`.
 
 The compact popup has a window rule of its own, with a place worked out from
 the selection and its monitor, leaving out the space bars keep free. Its height
-is measured from its texts before it opens, so it opens once, at its final
-size; it waits up to 1.5 seconds for the translation for that. When its texts
-change while it is open, the app asks Hyprland to resize it, since a floating
-window can't resize itself. While it is open, the app adds mouse binds to
+is measured from its texts before it opens. When its texts change while it is
+open (the translation comes, or you type), the app resizes it through Hyprland
+in small steps, since a floating window can't resize itself. Until the popup
+has grown, the result is pushed up under the input, so it slides out from
+under it. The popup is placed for the height it will have with the result (a
+result as tall as the input, while the translation is on its way), and grows
+down into that place, so the input doesn't move. The rule turns
+off Hyprland's animations for the popup, which would stretch the text while it
+grows. While it is open, the app adds mouse binds to
 Hyprland that let every click through; a click outside the popup sends a
 custom event, which the app reads from Hyprland's event socket, and the popup
 closes unless the click was on one of its own menus. The binds are removed

@@ -197,12 +197,14 @@ def _lua_string(text: str) -> str:
 
 
 def place_next_window(name: str, class_regex: str, x: int | None, y: int | None,
-                      width: int, height: int, monitor: str | None = None) -> bool:
+                      width: int, height: int, monitor: str | None = None,
+                      no_anim: bool = False) -> bool:
     """Add a window rule that opens the next window of this class at x, y.
 
     Hyprland applies rules when a window opens, so this is how a client can
     choose where its window appears. Coordinates are local to the monitor it
-    opens on: the focused one, or `monitor` (a name) if given.
+    opens on: the focused one, or `monitor` (a name) if given. `no_anim`
+    turns off Hyprland's animations for the window.
 
     A rule with the name of an earlier one updates that one and switches it
     back on, keeping settings this call leaves out. So each kind of placement
@@ -212,6 +214,8 @@ def place_next_window(name: str, class_regex: str, x: int | None, y: int | None,
     where = f'move = "{int(x)} {int(y)}"' if x is not None and y is not None else "center = true"
     if monitor:
         where += f", monitor = {_lua_string(monitor)}"
+    if no_anim:
+        where += ", no_anim = true"
     code = (
         "if hypr_ocr_translate_rule then hypr_ocr_translate_rule:set_enabled(false) end "
         f"hypr_ocr_translate_rule = hl.window_rule({{ name = {_lua_string(name)}, "
